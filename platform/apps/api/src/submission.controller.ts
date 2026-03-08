@@ -29,7 +29,12 @@ export class SubmissionController {
     const enabled = request.session!.permissions.includes("invoice.submit") && context.blockers.length === 0;
     response.header("cache-control", "private, no-store"); response.header("etag", context.etag);
     return {
-      invoice: context.invoice, buyer: context.buyer, evidence: context.evidence,
+      invoice: context.invoice, buyer: context.buyer,
+      evidence: { ...context.evidence, documents: context.evidence.documents.map((document) => ({
+        id: document.id, category: document.category, displayName: document.displayName,
+        sizeBytes: document.sizeBytes, scanStatus: document.scanStatus, uploadedAt: document.uploadedAt,
+        previewAvailable: document.previewAvailable,
+      })) },
       eligibility: context.eligibility,
       publicChainDisclosure: {
         fields: ["seller_address","verifier_address","asset_contract","invoice_amount","due_timestamp","document_commitment","metadata_commitment"],

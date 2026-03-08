@@ -1,0 +1,1 @@
+export default function ReviewLoading(){return <section className="panel" aria-busy="true" aria-live="polite"><h1>Loading submission review…</h1><p className="muted">Checking the current invoice, evidence, and sandbox policies.</p></section>}

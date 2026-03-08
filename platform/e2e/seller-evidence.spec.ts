@@ -3,7 +3,7 @@ import { expect, test } from "@playwright/test";
 
 const organizationId = "10000000-0000-4000-8000-000000000001";
 
-test("seller adds a private fictional invoice PDF through the browser", async ({ page, request }) => {
+test("seller uploads, reviews, and submits a fictional invoice through the browser", async ({ page, request }) => {
   const reference = `E2E-${Date.now()}`;
   const created = await request.post(`http://127.0.0.1:4000/v1/organizations/${organizationId}/invoices`, {
     headers: {
@@ -16,7 +16,7 @@ test("seller adds a private fictional invoice PDF through the browser", async ({
   });
   expect(created.status()).toBe(201);
   const invoiceId = (await created.json()).invoice.id as string;
-  const fixture = Buffer.from("%PDF-1.7\nFictional Blockslips browser fixture\n%%EOF");
+  const fixture = Buffer.from(`%PDF-1.7\nFictional Blockslips browser fixture ${reference}\n%%EOF`);
   expect(createHash("sha256").update(fixture).digest("hex")).toHaveLength(64);
 
   await page.goto(`/app/organizations/${organizationId}/seller/invoices/${invoiceId}/evidence`);
@@ -27,4 +27,11 @@ test("seller adds a private fictional invoice PDF through the browser", async ({
   await expect(page.getByText("Ready for verification")).toBeVisible({ timeout: 20_000 });
   await expect(page.getByText("fictional-browser-invoice.pdf")).toBeVisible();
   await expect(page.getByText("ready", { exact: true }).last()).toBeVisible();
+  await page.getByRole("link", { name: "Review and submit invoice" }).click();
+  await expect(page.getByRole("heading", { name: "Review and submit invoice" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Submit for verification" })).toBeDisabled();
+  await page.getByRole("checkbox", { name: /I accept this fictional Testnet seller attestation/ }).check();
+  await page.getByRole("button", { name: "Submit for verification" }).click();
+  await expect(page.getByRole("heading", { name: `Invoice ${reference}` })).toBeVisible({ timeout: 20_000 });
+  await expect(page.locator(".page-header .state")).toHaveText("Submitted");
 });

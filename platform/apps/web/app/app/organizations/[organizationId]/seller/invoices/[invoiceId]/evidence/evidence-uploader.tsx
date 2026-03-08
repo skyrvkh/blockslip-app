@@ -35,6 +35,7 @@ export function EvidenceUploader({ organizationId, context }: { organizationId: 
   const [files, setFiles] = useState(context.evidence.files);
   const [state, setState] = useState<UploadState>("idle");
   const [progress, setProgress] = useState(0);
+  const [readyToReview, setReadyToReview] = useState(context.invoice.state === "ready_to_submit");
   const [error, setError] = useState<string | null>(null);
   const input = useRef<HTMLInputElement>(null);
   const canUpload = context.permittedActions.upload.enabled;
@@ -74,6 +75,7 @@ export function EvidenceUploader({ organizationId, context }: { organizationId: 
       if (!response.ok) continue;
       const next = await response.json() as EvidenceContext;
       setFiles(next.evidence.files);
+      setReadyToReview(next.invoice.state === "ready_to_submit");
       const document = next.evidence.files.find((item) => item.id === documentId);
       if (document?.status === "ready") { setState("ready"); setProgress(100); return; }
       if (document?.status === "rejected") throw new Error(document.failureCode ?? "DOCUMENT_REJECTED");
@@ -95,6 +97,7 @@ export function EvidenceUploader({ organizationId, context }: { organizationId: 
       </div>
       <h3>Evidence files</h3>
       {files.length === 0 ? <div className="empty compact"><strong>No evidence added</strong><p className="muted">Add the required fictional invoice PDF to continue.</p></div> : <ul className="file-list">{files.map((file) => <li key={file.id}><div><strong>{file.displayName}</strong><span className="muted">{file.category.replaceAll("_", " ")} · {(file.size / 1024).toFixed(1)} KiB</span></div><span className={`state ${file.status === "ready" ? "success" : file.status === "rejected" ? "danger" : ""}`}>{file.status}</span></li>)}</ul>}
+      {readyToReview && <div className="next-action"><a className="button" href={`/app/organizations/${organizationId}/seller/invoices/${context.invoice.id}/review`}>Review and submit invoice</a></div>}
     </section>
     <aside className="panel"><span className="badge">Private by design</span><h2>What is recorded</h2><dl><dt>Private storage</dt><dd>The PDF is encrypted in quarantine and scanned before use.</dd><dt>Application record</dt><dd>Safe file metadata and processing status.</dd><dt>On-chain later</dt><dd>A salted commitment—not the document, storage path, or raw hash.</dd></dl></aside>
   </div>;
