@@ -1,0 +1,3 @@
+import {apiGet}from"@/lib/api";import type{CreateContext}from"@/lib/types";import{CreateInvoiceForm}from"./create-invoice-form";
+export const dynamic="force-dynamic";export const metadata={title:"Create invoice"};
+export default async function NewInvoicePage({params}:{params:Promise<{organizationId:string}>}){const{organizationId}=await params;const context=await apiGet<CreateContext>(`/v1/organizations/${organizationId}/invoices/create-context`,organizationId);return <><div className="page-header"><div><p className="eyebrow">Invoices / Create invoice</p><h1>Create invoice</h1><p className="muted">Create an editable fictional receivable draft. Evidence is added next.</p></div></div><CreateInvoiceForm organizationId={organizationId} context={context}/></>}

@@ -1,0 +1,2 @@
+const apiUrl=process.env.BLOCKSLIPS_API_URL??"http://127.0.0.1:4000";export const sandboxSellerUser="20000000-0000-4000-8000-000000000001";
+export async function apiGet<T>(path:string,organizationId:string):Promise<T>{const response=await fetch(`${apiUrl}${path}`,{headers:{authorization:`Bearer sandbox:${sandboxSellerUser}`,"x-organization-id":organizationId},cache:"no-store"});if(!response.ok)throw new Error(`API_${response.status}`);return response.json() as Promise<T>}

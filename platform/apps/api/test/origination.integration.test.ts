@@ -62,6 +62,19 @@ describe("authenticated invoice origination", () => {
     expect(evidence.rows[0]).toEqual({ invoices: "1", audits: "1", outbox: "1" });
   });
 
+  it("returns the seller workspace through a stable opaque cursor", async () => {
+    const first = await app.inject({ method: "GET", url: `${sellerPath}?pageSize=1`, headers: { authorization: sellerAuthorization } });
+    expect(first.statusCode).toBe(200);
+    expect(first.headers["cache-control"]).toBe("private, no-store");
+    expect(first.json()).toMatchObject({ page: { title: "Invoices" }, summary: { total: expect.any(Number) }, rows: [{ amount: { assetCode: "USDC" }, permittedActions: expect.any(Array) }], pageInfo: { pageSize: 1, hasNextPage: true }, freshness: { source: "transactional" } });
+    const firstId = first.json().rows[0].invoiceId;
+    const second = await app.inject({ method: "GET", url: `${sellerPath}?pageSize=1&cursor=${encodeURIComponent(first.json().pageInfo.nextCursor)}`, headers: { authorization: sellerAuthorization } });
+    expect(second.statusCode).toBe(200);
+    expect(second.json().rows[0].invoiceId).not.toBe(firstId);
+    const tampered = await app.inject({ method: "GET", url: `${sellerPath}?cursor=not-a-signed-cursor`, headers: { authorization: sellerAuthorization } });
+    expect(tampered.statusCode).toBe(400);
+  });
+
   it("rejects idempotency mismatch and normalized duplicate references", async () => {
     const reference = `DUP-${randomUUID()}`;
     const headers = { authorization: sellerAuthorization, "x-csrf-token": "sandbox-csrf", "idempotency-key": randomUUID(), "content-type": "application/json" };

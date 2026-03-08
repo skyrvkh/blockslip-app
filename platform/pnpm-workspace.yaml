@@ -4,7 +4,8 @@ packages:
   - services/*
 allowBuilds:
   esbuild: true
+  sharp: true
 catalog:
   '@types/node': latest
-  typescript: latest
+  typescript: 5.9.3
   vitest: latest
