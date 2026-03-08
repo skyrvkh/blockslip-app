@@ -12,7 +12,7 @@ export type SessionMembership = Readonly<{
 const rolePermissions: Readonly<Record<string, readonly string[]>> = Object.freeze({
   seller_member: ["invoice.create", "invoice.read", "invoice.evidence.upload", "invoice.submit"],
   funder_member: ["opportunity.read", "offer.create"],
-  verifier: ["verification.read", "verification.decide"],
+  verifier: ["verification.read", "verification.claim", "verification.decide"],
 });
 
 export class SessionRepository {

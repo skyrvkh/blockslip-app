@@ -6,3 +6,4 @@ export * from "./session-repository.js";
 export * from "./seller-invoice-repository.js";
 export * from "./evidence-repository.js";
 export * from "./submission-repository.js";
+export * from "./verification-repository.js";
