@@ -11,12 +11,13 @@
     "lint": "tsc -p tsconfig.json --noEmit",
     "start": "node dist/main.js",
     "test": "vitest run --config vitest.unit.config.ts --passWithNoTests",
-    "test:integration": "vitest run --config vitest.integration.config.ts",
+    "test:integration": "pnpm --filter @blockslips/document-worker build && vitest run --config vitest.integration.config.ts",
     "typecheck": "tsc -p tsconfig.json --noEmit"
   },
   "dependencies": {
     "@blockslips/domain": "workspace:*",
     "@blockslips/database": "workspace:*",
+    "@blockslips/documents": "workspace:*",
     "@blockslips/logging": "workspace:*",
     "@nestjs/common": "latest",
     "@nestjs/core": "latest",
@@ -29,6 +30,7 @@
     "rxjs": "latest"
   },
   "devDependencies": {
+    "@blockslips/document-worker": "workspace:*",
     "@nestjs/testing": "latest",
     "@types/node": "catalog:",
     "@types/pg": "latest",

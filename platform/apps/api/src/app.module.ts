@@ -6,11 +6,13 @@ import { DatabaseProvider } from "./database.provider.js";
 import { SandboxAuthGuard } from "./auth.js";
 import { SessionController } from "./session.controller.js";
 import { InvoiceController } from "./invoice.controller.js";
+import { EvidenceController } from "./evidence.controller.js";
+import { ObjectStorageProvider } from "./object-storage.provider.js";
 
 export function createAppModule(config: RuntimeConfig): Type<unknown> {
   @Module({
-    controllers: [HealthController, PlatformContextController, SessionController, InvoiceController],
-    providers: [{ provide: "RuntimeConfig", useValue: config }, DatabaseProvider, SandboxAuthGuard],
+    controllers: [HealthController, PlatformContextController, SessionController, InvoiceController, EvidenceController],
+    providers: [{ provide: "RuntimeConfig", useValue: config }, DatabaseProvider, ObjectStorageProvider, SandboxAuthGuard],
   })
   class AppModule {}
 

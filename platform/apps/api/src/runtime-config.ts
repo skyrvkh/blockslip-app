@@ -8,6 +8,13 @@ export type RuntimeConfig = Readonly<{
   port: number;
   databaseUrl: string;
   cursorSigningSecret: string;
+  objectStorage: {
+    endpoint: string;
+    region: string;
+    accessKeyId: string;
+    secretAccessKey: string;
+    bucket: string;
+  };
 }>;
 
 function parseEnvironment(value: string | undefined): RuntimeConfig["environment"] {
@@ -38,5 +45,12 @@ export function loadRuntimeConfig(environment: NodeJS.ProcessEnv = process.env):
     port: parsePort(environment.PORT),
     databaseUrl: environment.DATABASE_URL ?? "postgresql://blockslips:blockslips_local@127.0.0.1:55432/blockslips",
     cursorSigningSecret: environment.CURSOR_SIGNING_SECRET ?? "sandbox-only-cursor-signing-secret",
+    objectStorage: {
+      endpoint: environment.S3_ENDPOINT ?? "http://127.0.0.1:59000",
+      region: environment.S3_REGION ?? "us-east-1",
+      accessKeyId: environment.S3_ACCESS_KEY_ID ?? "blockslips",
+      secretAccessKey: environment.S3_SECRET_ACCESS_KEY ?? "blockslips_local_secret",
+      bucket: environment.S3_QUARANTINE_BUCKET ?? "quarantine",
+    },
   });
 }
