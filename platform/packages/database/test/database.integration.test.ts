@@ -30,10 +30,11 @@ describe("PostgreSQL persistence foundation", () => {
     const invoice = await repository.createDraft({
       organizationId: sandboxIds.sellerOrganizationId,
       sellerUserId: sandboxIds.sellerUserId,
+      buyerId: sandboxIds.buyerId,
       invoiceNumber: `TEST-${randomUUID()}`,
       buyerHash: digest("buyer"), documentHash: digest(randomUUID()), metadataHash: digest("metadata"),
       assetCode: "USDC", assetContract: "CDLZFC3SYJYDLYSF5MZ4Y3QF5AQ7VJLH24S6YGX3U5K5YV2N3TESTUSDC",
-      invoiceAmount: 10_000_000_000n, dueAt: new Date("2030-03-01T00:00:00.000Z"),
+      assetDecimals: 7, invoiceAmount: 10_000_000_000n, issueDate: "2030-01-01", dueAt: new Date("2030-03-01T00:00:00.000Z"),
     });
     expect((await repository.getById(sandboxIds.sellerOrganizationId, invoice.id))?.invoiceAmount).toBe(10_000_000_000n);
     expect(await repository.getById(sandboxIds.funderOrganizationId, invoice.id)).toBeNull();
@@ -43,9 +44,10 @@ describe("PostgreSQL persistence foundation", () => {
     const repository = new InvoiceRepository(pool);
     await expect(repository.createDraft({
       organizationId: sandboxIds.sellerOrganizationId, sellerUserId: sandboxIds.sellerUserId,
+      buyerId: sandboxIds.buyerId,
       invoiceNumber: `BAD-${randomUUID()}`, buyerHash: Buffer.alloc(32), documentHash: Buffer.alloc(4), metadataHash: Buffer.alloc(32),
       assetCode: "USDC", assetContract: "CDLZFC3SYJYDLYSF5MZ4Y3QF5AQ7VJLH24S6YGX3U5K5YV2N3TESTUSDC",
-      invoiceAmount: 1n, dueAt: new Date("2030-03-01T00:00:00.000Z"),
+      assetDecimals: 7, invoiceAmount: 1n, issueDate: "2030-01-01", dueAt: new Date("2030-03-01T00:00:00.000Z"),
     })).rejects.toThrow();
   });
 });

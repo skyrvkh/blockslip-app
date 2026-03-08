@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { NestFactory } from "@nestjs/core";
+import { ValidationPipe } from "@nestjs/common";
 import { FastifyAdapter, type NestFastifyApplication } from "@nestjs/platform-fastify";
 import { createLogger } from "@blockslips/logging";
 import { createAppModule } from "./app.module.js";
@@ -10,8 +11,9 @@ const correlationPattern = /^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$/;
 export async function createBlockslipsApp(config: RuntimeConfig): Promise<NestFastifyApplication> {
   const logger = createLogger({ service: config.service, environment: config.environment, deliveryProfile: config.deliveryProfile, version: config.version });
   const adapter = new FastifyAdapter({ logger: false, trustProxy: true });
-  const app = await NestFactory.create<NestFastifyApplication>(createAppModule(config), adapter, { logger: false });
+  const app = await NestFactory.create<NestFastifyApplication>(createAppModule(config), adapter, { logger: false, abortOnError: false });
   const fastify = adapter.getInstance();
+  app.useGlobalPipes(new ValidationPipe({ transform: true, whitelist: true, forbidNonWhitelisted: true }));
 
   fastify.addHook("onRequest", async (request, reply) => {
     const supplied = request.headers["x-correlation-id"];

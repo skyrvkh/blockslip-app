@@ -1,3 +1,5 @@
 export * from "./invoice-repository.js";
 export * from "./migrations.js";
+export * from "./origination-repository.js";
 export * from "./seed.js";
+export * from "./session-repository.js";

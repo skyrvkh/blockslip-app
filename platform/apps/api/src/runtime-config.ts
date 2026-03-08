@@ -6,6 +6,7 @@ export type RuntimeConfig = Readonly<{
   network: "local" | "testnet";
   host: string;
   port: number;
+  databaseUrl: string;
 }>;
 
 function parseEnvironment(value: string | undefined): RuntimeConfig["environment"] {
@@ -34,5 +35,6 @@ export function loadRuntimeConfig(environment: NodeJS.ProcessEnv = process.env):
     network,
     host: environment.HOST ?? "0.0.0.0",
     port: parsePort(environment.PORT),
+    databaseUrl: environment.DATABASE_URL ?? "postgresql://blockslips:blockslips_local@127.0.0.1:55432/blockslips",
   });
 }

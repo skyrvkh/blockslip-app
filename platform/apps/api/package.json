@@ -16,6 +16,7 @@
   },
   "dependencies": {
     "@blockslips/domain": "workspace:*",
+    "@blockslips/database": "workspace:*",
     "@blockslips/logging": "workspace:*",
     "@nestjs/common": "latest",
     "@nestjs/core": "latest",
@@ -23,12 +24,14 @@
     "class-transformer": "latest",
     "class-validator": "latest",
     "fastify": "latest",
+    "pg": "latest",
     "reflect-metadata": "latest",
     "rxjs": "latest"
   },
   "devDependencies": {
     "@nestjs/testing": "latest",
     "@types/node": "catalog:",
+    "@types/pg": "latest",
     "tsx": "latest",
     "typescript": "catalog:",
     "vitest": "catalog:"

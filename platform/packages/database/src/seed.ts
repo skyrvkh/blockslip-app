@@ -7,6 +7,8 @@ export const sandboxIds = Object.freeze({
   funderOrganizationId: "10000000-0000-4000-8000-000000000002",
   sellerUserId: "20000000-0000-4000-8000-000000000001",
   funderUserId: "20000000-0000-4000-8000-000000000002",
+  buyerId: "30000000-0000-4000-8000-000000000001",
+  usdcAssetContract: "CAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
 });
 
 export async function seedSandbox(connectionString: string): Promise<void> {
@@ -20,19 +22,23 @@ export async function seedSandbox(connectionString: string): Promise<void> {
     await pool.query(`INSERT INTO platform.organization_memberships(organization_id,user_id,role) VALUES
       ($1,$2,'seller_member'), ($3,$4,'funder_member') ON CONFLICT DO NOTHING`,
       [sandboxIds.sellerOrganizationId, sandboxIds.sellerUserId, sandboxIds.funderOrganizationId, sandboxIds.funderUserId]);
+    await pool.query("INSERT INTO platform.buyers(id,organization_id,display_label,eligible) VALUES($1,$2,'Aurora Retail (Fictional)',true) ON CONFLICT(id) DO NOTHING", [sandboxIds.buyerId,sandboxIds.sellerOrganizationId]);
     const existing = await pool.query("SELECT id FROM invoice.invoices WHERE organization_id = $1 AND invoice_number = 'INV-1000-DEMO'", [sandboxIds.sellerOrganizationId]);
     if (!existing.rowCount) {
       const digest = (value: string): Buffer => createHash("sha256").update(value).digest();
       await new InvoiceRepository(pool).createDraft({
         organizationId: sandboxIds.sellerOrganizationId,
         sellerUserId: sandboxIds.sellerUserId,
+        buyerId: sandboxIds.buyerId,
         invoiceNumber: "INV-1000-DEMO",
         buyerHash: digest("fictional-buyer"),
         documentHash: digest("simulated-invoice-pdf-v1"),
         metadataHash: digest("canonical-demo-metadata-v1"),
         assetCode: "USDC",
-        assetContract: "CDLZFC3SYJYDLYSF5MZ4Y3QF5AQ7VJLH24S6YGX3U5K5YV2N3TESTUSDC",
+        assetContract: sandboxIds.usdcAssetContract,
+        assetDecimals: 7,
         invoiceAmount: 10_000_000_000n,
+        issueDate: "2030-01-01",
         dueAt: new Date("2030-02-01T00:00:00.000Z"),
       });
     }
