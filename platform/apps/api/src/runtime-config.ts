@@ -1,0 +1,38 @@
+export type RuntimeConfig = Readonly<{
+  service: "blockslips-api";
+  version: string;
+  environment: "development" | "test" | "production";
+  deliveryProfile: "sandbox_testnet";
+  network: "local" | "testnet";
+  host: string;
+  port: number;
+}>;
+
+function parseEnvironment(value: string | undefined): RuntimeConfig["environment"] {
+  if (value === "production" || value === "test") return value;
+  return "development";
+}
+
+function parsePort(value: string | undefined): number {
+  const port = Number.parseInt(value ?? "4000", 10);
+  if (!Number.isInteger(port) || port < 1 || port > 65_535) throw new Error("PORT must be an integer between 1 and 65535");
+  return port;
+}
+
+export function loadRuntimeConfig(environment: NodeJS.ProcessEnv = process.env): RuntimeConfig {
+  const profile = environment.DELIVERY_PROFILE ?? "sandbox_testnet";
+  if (profile !== "sandbox_testnet") {
+    throw new Error("Blockslips production_mainnet is disabled until documented production gates are approved");
+  }
+  const network = environment.STELLAR_NETWORK ?? "local";
+  if (network !== "local" && network !== "testnet") throw new Error("STELLAR_NETWORK must be local or testnet in sandbox_testnet");
+  return Object.freeze({
+    service: "blockslips-api",
+    version: "0.1.0",
+    environment: parseEnvironment(environment.NODE_ENV),
+    deliveryProfile: "sandbox_testnet",
+    network,
+    host: environment.HOST ?? "0.0.0.0",
+    port: parsePort(environment.PORT),
+  });
+}

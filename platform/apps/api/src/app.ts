@@ -1,0 +1,40 @@
+import { randomUUID } from "node:crypto";
+import { NestFactory } from "@nestjs/core";
+import { FastifyAdapter, type NestFastifyApplication } from "@nestjs/platform-fastify";
+import { createLogger } from "@blockslips/logging";
+import { createAppModule } from "./app.module.js";
+import type { RuntimeConfig } from "./runtime-config.js";
+
+const correlationPattern = /^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$/;
+
+export async function createBlockslipsApp(config: RuntimeConfig): Promise<NestFastifyApplication> {
+  const logger = createLogger({ service: config.service, environment: config.environment, deliveryProfile: config.deliveryProfile, version: config.version });
+  const adapter = new FastifyAdapter({ logger: false, trustProxy: true });
+  const app = await NestFactory.create<NestFastifyApplication>(createAppModule(config), adapter, { logger: false });
+  const fastify = adapter.getInstance();
+
+  fastify.addHook("onRequest", async (request, reply) => {
+    const supplied = request.headers["x-correlation-id"];
+    const candidate = Array.isArray(supplied) ? supplied[0] : supplied;
+    const correlationId = candidate && correlationPattern.test(candidate) ? candidate : randomUUID();
+    request.headers["x-correlation-id"] = correlationId;
+    void reply.header("x-correlation-id", correlationId);
+    (request as typeof request & { startedAt: bigint }).startedAt = process.hrtime.bigint();
+  });
+  fastify.addHook("onResponse", async (request, reply) => {
+    const startedAt = (request as typeof request & { startedAt?: bigint }).startedAt ?? process.hrtime.bigint();
+    const durationMs = Number(process.hrtime.bigint() - startedAt) / 1_000_000;
+    logger.info({
+      correlationId: request.headers["x-correlation-id"],
+      method: request.method,
+      route: request.routeOptions.url,
+      statusCode: reply.statusCode,
+      durationMs,
+    }, "request completed");
+  });
+
+  app.enableShutdownHooks();
+  await app.init();
+  await app.getHttpAdapter().getInstance().ready();
+  return app;
+}
