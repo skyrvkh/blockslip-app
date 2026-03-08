@@ -37,6 +37,7 @@ services:
       MINIO_ROOT_USER: blockslips
       MINIO_ROOT_PASSWORD: blockslips_local_secret
       MINIO_KMS_SECRET_KEY: blockslips-local-key:fv0+zzEmWMjtSkonA3sSGLbZgWktLwCUZIZsan7vhY4=
+      MINIO_API_CORS_ALLOW_ORIGIN: http://127.0.0.1:3000,http://localhost:3000
     ports:
       - "59000:9000"
       - "59001:9001"

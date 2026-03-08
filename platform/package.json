@@ -14,9 +14,11 @@
     "lint": "turbo run lint",
     "test": "turbo run test",
     "test:integration": "pnpm --filter @blockslips/api test:integration",
+    "test:e2e": "playwright test",
     "typecheck": "turbo run typecheck"
   },
   "devDependencies": {
+    "@playwright/test": "latest",
     "@types/node": "latest",
     "turbo": "latest",
     "typescript": "5.9.3",
