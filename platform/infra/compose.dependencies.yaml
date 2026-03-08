@@ -1,0 +1,71 @@
+name: blockslips
+
+services:
+  postgres:
+    image: postgres:17-alpine@sha256:979c4379dd698aba0b890599a6104e082035f98ef31d9b9291ec22f2b13059ca
+    environment:
+      POSTGRES_DB: blockslips
+      POSTGRES_USER: blockslips
+      POSTGRES_PASSWORD: blockslips_local
+    ports:
+      - "55432:5432"
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U blockslips -d blockslips"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+    networks: [data]
+
+  redis:
+    image: redis:8-alpine@sha256:9d317178eceac8454a2284a9e6df2466b93c745529947f0cd42a0fa9609d7005
+    command: ["redis-server", "--requirepass", "blockslips_local"]
+    ports:
+      - "56379:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "-a", "blockslips_local", "PING"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+    networks: [data]
+
+  minio:
+    image: minio/minio@sha256:14cea493d9a34af32f524e538b8346cf79f3321eff8e708c1e2960462bd8936e
+    command: server /data --console-address :9001
+    environment:
+      MINIO_ROOT_USER: blockslips
+      MINIO_ROOT_PASSWORD: blockslips_local_secret
+    ports:
+      - "59000:9000"
+      - "59001:9001"
+    volumes:
+      - object-data:/data
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:9000/minio/health/live"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    networks: [data]
+
+  mailpit:
+    image: axllent/mailpit@sha256:5a49a77c5bdbe7c5474450b4f46348d09949df3695257729c93a30369382d4f6
+    ports:
+      - "11025:1025"
+      - "18025:8025"
+    healthcheck:
+      test: ["CMD", "/mailpit", "readyz"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    networks: [integration]
+
+volumes:
+  postgres-data:
+  object-data:
+
+networks:
+  data:
+    internal: false
+  integration:
+    internal: false
