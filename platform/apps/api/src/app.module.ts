@@ -8,10 +8,11 @@ import { SessionController } from "./session.controller.js";
 import { InvoiceController } from "./invoice.controller.js";
 import { EvidenceController } from "./evidence.controller.js";
 import { ObjectStorageProvider } from "./object-storage.provider.js";
+import { SubmissionController } from "./submission.controller.js";
 
 export function createAppModule(config: RuntimeConfig): Type<unknown> {
   @Module({
-    controllers: [HealthController, PlatformContextController, SessionController, InvoiceController, EvidenceController],
+    controllers: [HealthController, PlatformContextController, SessionController, InvoiceController, EvidenceController, SubmissionController],
     providers: [{ provide: "RuntimeConfig", useValue: config }, DatabaseProvider, ObjectStorageProvider, SandboxAuthGuard],
   })
   class AppModule {}

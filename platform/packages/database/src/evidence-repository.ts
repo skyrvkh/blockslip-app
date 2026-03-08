@@ -275,6 +275,28 @@ export class EvidenceRepository {
           "UPDATE evidence.evidence_sets sets SET status=CASE WHEN EXISTS(SELECT 1 FROM evidence.documents d WHERE d.evidence_set_id=sets.id AND d.category='invoice_pdf' AND d.status='ready') THEN 'ready' ELSE 'processing' END,updated_at=clock_timestamp() WHERE id=$1",
           [evidenceSetId],
         );
+        const setState = await client.query<{ status: string; invoice_id: string }>(
+          "SELECT status,invoice_id FROM evidence.evidence_sets WHERE id=$1",
+          [evidenceSetId],
+        );
+        if (setState.rows[0]?.status === "ready") {
+          const invoice = await client.query<{ id: string; organization_id: string; version: number }>(
+            "UPDATE invoice.invoices SET state='ready_to_submit',selected_evidence_set_id=$2,version=version+1,updated_at=clock_timestamp() WHERE id=$1 AND state IN ('draft','evidence_processing') RETURNING id,organization_id,version",
+            [setState.rows[0].invoice_id, evidenceSetId],
+          );
+          const transitioned = invoice.rows[0];
+          if (transitioned) {
+            const occurredAt = new Date();
+            await client.query(
+              "INSERT INTO platform.audit_events(id,organization_id,actor_user_id,actor_type,event_type,aggregate_type,aggregate_id,correlation_id,detail,occurred_at) VALUES($1,$2,NULL,'system','invoices.invoice-evidence.ready','invoice',$3,$4,$5,$6)",
+              [randomUUID(), transitioned.organization_id, transitioned.id, `evidence:${documentId}`, { state: "ready_to_submit", version: transitioned.version, evidenceSetId }, occurredAt],
+            );
+            await client.query(
+              "INSERT INTO platform.outbox(id,aggregate_type,aggregate_id,event_type,payload,occurred_at) VALUES($1,'invoice',$2,'invoices.invoice-evidence.ready.v1',$3,$4)",
+              [randomUUID(), transitioned.id, { invoiceId: transitioned.id, organizationId: transitioned.organization_id, evidenceSetId, version: transitioned.version }, occurredAt],
+            );
+          }
+        }
       }
       await client.query("COMMIT");
       return Boolean(evidenceSetId);

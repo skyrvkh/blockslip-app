@@ -9,6 +9,7 @@ export const sandboxIds = Object.freeze({
   funderUserId: "20000000-0000-4000-8000-000000000002",
   buyerId: "30000000-0000-4000-8000-000000000001",
   usdcAssetContract: "CAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+  sellerWalletBindingId: "70000000-0000-4000-8000-000000000001",
 });
 
 export async function seedSandbox(connectionString: string): Promise<void> {
@@ -23,6 +24,7 @@ export async function seedSandbox(connectionString: string): Promise<void> {
       ($1,$2,'seller_member'), ($3,$4,'funder_member') ON CONFLICT DO NOTHING`,
       [sandboxIds.sellerOrganizationId, sandboxIds.sellerUserId, sandboxIds.funderOrganizationId, sandboxIds.funderUserId]);
     await pool.query("INSERT INTO platform.buyers(id,organization_id,display_label,eligible) VALUES($1,$2,'Aurora Retail (Fictional)',true) ON CONFLICT(id) DO NOTHING", [sandboxIds.buyerId,sandboxIds.sellerOrganizationId]);
+    await pool.query("INSERT INTO platform.wallet_bindings(id,organization_id,network,public_address,status) VALUES($1,$2,'testnet','GAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAWHF','active') ON CONFLICT(organization_id,network) DO UPDATE SET status='active'", [sandboxIds.sellerWalletBindingId,sandboxIds.sellerOrganizationId]);
     const existing = await pool.query("SELECT id FROM invoice.invoices WHERE organization_id = $1 AND invoice_number = 'INV-1000-DEMO'", [sandboxIds.sellerOrganizationId]);
     if (!existing.rowCount) {
       const digest = (value: string): Buffer => createHash("sha256").update(value).digest();

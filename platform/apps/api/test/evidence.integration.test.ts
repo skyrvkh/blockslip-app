@@ -80,7 +80,10 @@ describe("direct evidence upload and asynchronous verification", () => {
   });
 
   it("conceals documents from other tenants and rejects idempotency mismatch", async () => {
-    const path = `${sellerInvoices}/${invoiceId}/evidence`;
+    const created = await app.inject({ method: "POST", url: sellerInvoices, headers: { authorization: sellerAuthorization, "x-csrf-token": "sandbox-csrf", "idempotency-key": randomUUID(), "content-type": "application/json" }, payload: { data: { buyerId: sandboxIds.buyerId, invoiceReference: `EVIDENCE-MISMATCH-${randomUUID()}`, issueDate: "2030-01-01", dueDate: "2030-02-01", assetContract: sandboxIds.usdcAssetContract, amountBaseUnits: "10000000000" } } });
+    expect(created.statusCode).toBe(201);
+    const draftId = created.json().invoice.id as string;
+    const path = `${sellerInvoices}/${draftId}/evidence`;
     const idempotencyKey = randomUUID();
     const base = { expectedInvoiceVersion: 1, data: { evidenceVersion: 1, category: "other", displayName: "other.pdf", declaredMimeType: "application/pdf", declaredSizeBytes: pdf.byteLength, sha256Hex: createHash("sha256").update(pdf).digest("hex") } };
     const headers = { authorization: sellerAuthorization, "x-csrf-token": "sandbox-csrf", "idempotency-key": idempotencyKey, "content-type": "application/json" };
