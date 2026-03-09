@@ -8,6 +8,7 @@ export type RuntimeConfig = Readonly<{
   port: number;
   databaseUrl: string;
   cursorSigningSecret: string;
+  complianceProviderUrl: string;
   objectStorage: {
     endpoint: string;
     publicEndpoint?: string;
@@ -46,6 +47,7 @@ export function loadRuntimeConfig(environment: NodeJS.ProcessEnv = process.env):
     port: parsePort(environment.PORT),
     databaseUrl: environment.DATABASE_URL ?? "postgresql://blockslips:blockslips_local@127.0.0.1:55432/blockslips",
     cursorSigningSecret: environment.CURSOR_SIGNING_SECRET ?? "sandbox-only-cursor-signing-secret",
+    complianceProviderUrl: environment.COMPLIANCE_PROVIDER_URL ?? "http://127.0.0.1:4100",
     objectStorage: {
       endpoint: environment.S3_ENDPOINT ?? "http://127.0.0.1:59000",
       ...(environment.S3_PUBLIC_ENDPOINT

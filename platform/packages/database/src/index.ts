@@ -10,3 +10,4 @@ export * from "./verification-repository.js";
 export * from "./offer-repository.js";
 export * from "./funding-repository.js";
 export * from "./repayment-repository.js";
+export * from "./compliance-repository.js";
