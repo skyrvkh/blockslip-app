@@ -1,0 +1,2 @@
+import{describe,expect,it,vi}from"vitest";import{processReconciliation}from"./processor.js";
+describe("reconciliation processor",()=>{it("uses an hourly idempotency period",async()=>{const run=vi.fn().mockResolvedValue({resource:{id:"run",state:"completed"}});await expect(processReconciliation({run},new Date("2030-01-01T02:59:59Z"))).resolves.toMatchObject({resource:{state:"completed"}});expect(run.mock.calls[0]![0].idempotencyKey).toBe("scheduled:2030-01-01T02");})});

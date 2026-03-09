@@ -20,6 +20,9 @@ export const sandboxIds = Object.freeze({
   platformOrganizationId: "10000000-0000-4000-8000-000000000005",
   complianceOrganizationId: "10000000-0000-4000-8000-000000000006",
   complianceUserId: "20000000-0000-4000-8000-000000000005",
+  operationsOrganizationId: "10000000-0000-4000-8000-000000000007",
+  operationsUserId: "20000000-0000-4000-8000-000000000006",
+  operationsApproverUserId: "20000000-0000-4000-8000-000000000007",
 });
 
 export async function seedSandbox(connectionString: string): Promise<void> {
@@ -27,13 +30,13 @@ export async function seedSandbox(connectionString: string): Promise<void> {
   try {
     const digest = (value: string): Buffer => createHash("sha256").update(value).digest();
     await pool.query(`INSERT INTO platform.organizations(id, display_name) VALUES
-      ($1, 'Harborlight Studio (Fictional)'), ($2, 'Northstar Capital (Fictional)'), ($3, 'Clearview Verification (Fictional)'), ($4, 'Aurora Retail (Fictional)'), ($5, 'Blockslips Treasury (Fictional)'), ($6, 'Blockslips Compliance (Fictional)') ON CONFLICT (id) DO NOTHING`,
-      [sandboxIds.sellerOrganizationId, sandboxIds.funderOrganizationId, sandboxIds.verifierOrganizationId,sandboxIds.buyerOrganizationId,sandboxIds.platformOrganizationId,sandboxIds.complianceOrganizationId]);
+      ($1, 'Harborlight Studio (Fictional)'), ($2, 'Northstar Capital (Fictional)'), ($3, 'Clearview Verification (Fictional)'), ($4, 'Aurora Retail (Fictional)'), ($5, 'Blockslips Treasury (Fictional)'), ($6, 'Blockslips Compliance (Fictional)'), ($7, 'Blockslips Finance Operations (Fictional)') ON CONFLICT (id) DO NOTHING`,
+      [sandboxIds.sellerOrganizationId, sandboxIds.funderOrganizationId, sandboxIds.verifierOrganizationId,sandboxIds.buyerOrganizationId,sandboxIds.platformOrganizationId,sandboxIds.complianceOrganizationId,sandboxIds.operationsOrganizationId]);
     await pool.query(`INSERT INTO platform.users(id, display_name) VALUES
-      ($1, 'Mara Seller'), ($2, 'Felix Funder'), ($3, 'Vera Verifier'), ($4, 'Bianca Buyer'), ($5, 'Casey Compliance') ON CONFLICT (id) DO NOTHING`, [sandboxIds.sellerUserId, sandboxIds.funderUserId, sandboxIds.verifierUserId,sandboxIds.buyerUserId,sandboxIds.complianceUserId]);
+      ($1, 'Mara Seller'), ($2, 'Felix Funder'), ($3, 'Vera Verifier'), ($4, 'Bianca Buyer'), ($5, 'Casey Compliance'), ($6, 'Riley Reconciliation'), ($7, 'Avery Approver') ON CONFLICT (id) DO NOTHING`, [sandboxIds.sellerUserId, sandboxIds.funderUserId, sandboxIds.verifierUserId,sandboxIds.buyerUserId,sandboxIds.complianceUserId,sandboxIds.operationsUserId,sandboxIds.operationsApproverUserId]);
     await pool.query(`INSERT INTO platform.organization_memberships(organization_id,user_id,role) VALUES
-      ($1,$2,'seller_member'), ($3,$4,'funder_member'), ($5,$6,'verifier'), ($7,$8,'buyer_representative'), ($9,$10,'compliance_officer') ON CONFLICT DO NOTHING`,
-      [sandboxIds.sellerOrganizationId, sandboxIds.sellerUserId, sandboxIds.funderOrganizationId, sandboxIds.funderUserId,sandboxIds.verifierOrganizationId,sandboxIds.verifierUserId,sandboxIds.buyerOrganizationId,sandboxIds.buyerUserId,sandboxIds.complianceOrganizationId,sandboxIds.complianceUserId]);
+      ($1,$2,'seller_member'), ($3,$4,'funder_member'), ($5,$6,'verifier'), ($7,$8,'buyer_representative'), ($9,$10,'compliance_officer'), ($11,$12,'finance_operator'), ($11,$13,'finance_operator') ON CONFLICT DO NOTHING`,
+      [sandboxIds.sellerOrganizationId, sandboxIds.sellerUserId, sandboxIds.funderOrganizationId, sandboxIds.funderUserId,sandboxIds.verifierOrganizationId,sandboxIds.verifierUserId,sandboxIds.buyerOrganizationId,sandboxIds.buyerUserId,sandboxIds.complianceOrganizationId,sandboxIds.complianceUserId,sandboxIds.operationsOrganizationId,sandboxIds.operationsUserId,sandboxIds.operationsApproverUserId]);
     await pool.query("INSERT INTO platform.buyers(id,organization_id,display_label,eligible,debtor_organization_id) VALUES($1,$2,'Aurora Retail (Fictional)',true,$3) ON CONFLICT(id) DO UPDATE SET debtor_organization_id=EXCLUDED.debtor_organization_id", [sandboxIds.buyerId,sandboxIds.sellerOrganizationId,sandboxIds.buyerOrganizationId]);
     await pool.query("INSERT INTO platform.wallet_bindings(id,organization_id,network,public_address,status) VALUES($1,$2,'testnet','GAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAWHF','active') ON CONFLICT(organization_id,network) DO UPDATE SET status='active'", [sandboxIds.sellerWalletBindingId,sandboxIds.sellerOrganizationId]);
     await pool.query("INSERT INTO platform.wallet_bindings(id,organization_id,network,public_address,status) VALUES($1,$2,'testnet','GBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBC','active') ON CONFLICT(organization_id,network) DO UPDATE SET status='active'", [sandboxIds.funderWalletBindingId,sandboxIds.funderOrganizationId]);

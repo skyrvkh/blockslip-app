@@ -15,10 +15,12 @@ import { FundingController } from "./funding.controller.js";
 import { RepaymentController } from "./repayment.controller.js";
 import { ComplianceController } from "./compliance.controller.js";
 import { ComplianceProvider } from "./compliance-provider.js";
+import { ReconciliationController } from "./reconciliation.controller.js";
+import { PortfolioController } from "./portfolio.controller.js";
 
 export function createAppModule(config: RuntimeConfig): Type<unknown> {
   @Module({
-    controllers: [HealthController, PlatformContextController, SessionController, InvoiceController, EvidenceController, SubmissionController, VerificationController, OfferController, FundingController, RepaymentController, ComplianceController],
+    controllers: [HealthController, PlatformContextController, SessionController, InvoiceController, EvidenceController, SubmissionController, VerificationController, OfferController, FundingController, RepaymentController, ComplianceController, ReconciliationController, PortfolioController],
     providers: [{ provide: "RuntimeConfig", useValue: config }, DatabaseProvider, ObjectStorageProvider, SandboxAuthGuard, ComplianceProvider],
   })
   class AppModule {}

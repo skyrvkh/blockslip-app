@@ -1,0 +1,2 @@
+import{describe,expect,it,vi}from"vitest";import{processReporting}from"./processor.js";
+describe("reporting processor",()=>{it("snapshots each qualified portfolio independently",async()=>{const snapshot=vi.fn().mockResolvedValue({snapshots:1});await expect(processReporting({targets:async()=>[{organizationId:"seller",perspective:"seller"},{organizationId:"funder",perspective:"funder"}],snapshot})).resolves.toEqual({targets:2,snapshots:2});expect(snapshot).toHaveBeenCalledTimes(2);})});
