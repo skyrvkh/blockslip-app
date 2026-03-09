@@ -5,67 +5,173 @@ const organizationId = "10000000-0000-4000-8000-000000000001";
 const verifierOrganizationId = "10000000-0000-4000-8000-000000000003";
 const funderOrganizationId = "10000000-0000-4000-8000-000000000002";
 
-test("seller, verifier, and funder complete an offer acceptance lifecycle", async ({ page, request }) => {
+test("seller, verifier, and funder complete an offer acceptance lifecycle", async ({
+  page,
+  request,
+}) => {
+  test.setTimeout(120_000);
   const reference = `E2E-${Date.now()}`;
-  const created = await request.post(`http://127.0.0.1:4000/v1/organizations/${organizationId}/invoices`, {
-    headers: {
-      authorization: "Bearer sandbox:20000000-0000-4000-8000-000000000001",
-      "x-csrf-token": "sandbox-csrf",
-      "idempotency-key": crypto.randomUUID(),
-      "content-type": "application/json",
+  const created = await request.post(
+    `http://127.0.0.1:4000/v1/organizations/${organizationId}/invoices`,
+    {
+      headers: {
+        authorization: "Bearer sandbox:20000000-0000-4000-8000-000000000001",
+        "x-csrf-token": "sandbox-csrf",
+        "idempotency-key": crypto.randomUUID(),
+        "content-type": "application/json",
+      },
+      data: {
+        data: {
+          buyerId: "30000000-0000-4000-8000-000000000001",
+          invoiceReference: reference,
+          issueDate: "2030-01-01",
+          dueDate: "2030-02-01",
+          assetContract:
+            "CAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+          amountBaseUnits: "10000000000",
+        },
+      },
     },
-    data: { data: { buyerId: "30000000-0000-4000-8000-000000000001", invoiceReference: reference, issueDate: "2030-01-01", dueDate: "2030-02-01", assetContract: "CAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA", amountBaseUnits: "10000000000" } },
-  });
+  );
   expect(created.status()).toBe(201);
   const invoiceId = (await created.json()).invoice.id as string;
-  const fixture = Buffer.from(`%PDF-1.7\nFictional Blockslips browser fixture ${reference}\n%%EOF`);
+  const fixture = Buffer.from(
+    `%PDF-1.7\nFictional Blockslips browser fixture ${reference}\n%%EOF`,
+  );
   expect(createHash("sha256").update(fixture).digest("hex")).toHaveLength(64);
 
-  await page.goto(`/app/organizations/${organizationId}/seller/invoices/${invoiceId}/evidence`);
+  await page.goto(
+    `/app/organizations/${organizationId}/seller/invoices/${invoiceId}/evidence`,
+  );
   await page.waitForLoadState("networkidle");
-  await expect(page.getByRole("heading", { name: "Invoice evidence" })).toBeVisible();
+  await expect(
+    page.getByRole("heading", { name: "Invoice evidence" }),
+  ).toBeVisible();
   await expect(page.getByText("No evidence added")).toBeVisible();
-  await page.getByLabel("Choose simulated invoice PDF").setInputFiles({ name: "fictional-browser-invoice.pdf", mimeType: "application/pdf", buffer: fixture });
-  await expect(page.getByText("Ready for verification")).toBeVisible({ timeout: 20_000 });
+  await page
+    .getByLabel("Choose simulated invoice PDF")
+    .setInputFiles({
+      name: "fictional-browser-invoice.pdf",
+      mimeType: "application/pdf",
+      buffer: fixture,
+    });
+  await expect(page.getByText("Ready for verification")).toBeVisible({
+    timeout: 20_000,
+  });
   await expect(page.getByText("fictional-browser-invoice.pdf")).toBeVisible();
   await expect(page.getByText("ready", { exact: true }).last()).toBeVisible();
   await page.getByRole("link", { name: "Review and submit invoice" }).click();
-  await expect(page.getByRole("heading", { name: "Review and submit invoice" })).toBeVisible();
-  await expect(page.getByRole("button", { name: "Submit for verification" })).toBeDisabled();
-  await page.getByRole("checkbox", { name: /I accept this fictional Testnet seller attestation/ }).check();
+  await expect(
+    page.getByRole("heading", { name: "Review and submit invoice" }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: "Submit for verification" }),
+  ).toBeDisabled();
+  await page
+    .getByRole("checkbox", {
+      name: /I accept this fictional Testnet seller attestation/,
+    })
+    .check();
   await page.getByRole("button", { name: "Submit for verification" }).click();
-  await expect(page.getByRole("heading", { name: `Invoice ${reference}` })).toBeVisible({ timeout: 20_000 });
+  await expect(
+    page.getByRole("heading", { name: `Invoice ${reference}` }),
+  ).toBeVisible({ timeout: 20_000 });
   await expect(page.locator(".page-header .state")).toHaveText("Submitted");
-  await page.goto(`/app/organizations/${verifierOrganizationId}/verifier/reviews`);
-  await expect(page.getByRole("heading", { name: "Verification review queue" })).toBeVisible();
-  await page.getByRole("link", { name: `Review ${reference}` }).first().click();
-  await expect(page.getByRole("heading", { name: `Verify invoice ${reference}` })).toBeVisible();
+  await page.goto(
+    `/app/organizations/${verifierOrganizationId}/verifier/reviews`,
+  );
+  await expect(
+    page.getByRole("heading", { name: "Verification review queue" }),
+  ).toBeVisible();
+  await page
+    .getByRole("link", { name: `Review ${reference}` })
+    .first()
+    .click();
+  await expect(
+    page.getByRole("heading", { name: `Verify invoice ${reference}` }),
+  ).toBeVisible();
   await page.getByRole("button", { name: "Claim review" }).click();
-  await expect(page.getByRole("button", { name: "Record decision" })).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: "Record decision" }),
+  ).toBeVisible();
   await page.getByRole("button", { name: "Record decision" }).click();
   await expect(page.getByRole("status")).toContainText("verified");
-  await page.goto(`/app/organizations/${organizationId}/seller/invoices/${invoiceId}`);
+  await page.goto(
+    `/app/organizations/${organizationId}/seller/invoices/${invoiceId}`,
+  );
   await expect(page.locator(".page-header .state")).toHaveText("Verified");
-  await page.goto(`/app/organizations/${funderOrganizationId}/funder/opportunities`);
-  await expect(page.getByRole("heading", { name: "Verified invoice opportunities" })).toBeVisible();
-  await page.getByRole("link", { name: `Review opportunity ${reference}` }).first().click();
-  await expect(page.getByRole("heading", { name: "Structure financing offer" })).toBeVisible();
+  await page.goto(
+    `/app/organizations/${funderOrganizationId}/funder/opportunities`,
+  );
+  await expect(
+    page.getByRole("heading", { name: "Verified invoice opportunities" }),
+  ).toBeVisible();
+  await page
+    .getByRole("link", { name: `Review opportunity ${reference}` })
+    .first()
+    .click();
+  await expect(
+    page.getByRole("heading", { name: "Structure financing offer" }),
+  ).toBeVisible();
   await expect(page.getByLabel("Advance amount")).toHaveValue("8000000000");
   await expect(page.getByLabel("Funder repayment")).toHaveValue("9000000000");
   await expect(page.getByLabel("Platform fee")).toHaveValue("200000000");
   await expect(page.getByText("80.0000000 USDC")).toBeVisible();
-  await page.getByRole("checkbox", { name: /I accept the fictional Testnet financing disclosure/ }).check();
+  await page
+    .getByRole("checkbox", {
+      name: /I accept the fictional Testnet financing disclosure/,
+    })
+    .check();
   await page.getByRole("button", { name: "Create financing offer" }).click();
-  await expect(page.getByRole("status")).toContainText("available to the seller");
-  await page.goto(`/app/organizations/${organizationId}/seller/invoices/${invoiceId}`);
-  await expect(page.locator(".page-header .state")).toHaveText("Offer received");
+  await expect(page.getByRole("status")).toContainText(
+    "available to the seller",
+  );
+  await page.goto(
+    `/app/organizations/${organizationId}/seller/invoices/${invoiceId}`,
+  );
+  await expect(page.locator(".page-header .state")).toHaveText(
+    "Offer received",
+  );
   await page.getByRole("link", { name: "Compare financing offers" }).click();
-  await expect(page.getByRole("heading", { name: "Compare financing offers" })).toBeVisible();
+  await expect(
+    page.getByRole("heading", { name: "Compare financing offers" }),
+  ).toBeVisible();
   await expect(page.getByText("800.0000000 USDC")).toBeVisible();
   await page.getByRole("radio", { name: "Select offer" }).check();
-  await page.getByRole("checkbox", { name: /I accept the selected terms/ }).check();
+  await page
+    .getByRole("checkbox", { name: /I accept the selected terms/ })
+    .check();
   await page.getByRole("button", { name: "Accept selected offer" }).click();
   await expect(page.getByRole("status")).toContainText("exposure reservation");
   await page.getByRole("link", { name: "Back to invoice" }).click();
-  await expect(page.locator(".page-header .state")).toHaveText("Offer accepted");
+  await expect(page.locator(".page-header .state")).toHaveText(
+    "Offer accepted",
+  );
+  await page.goto(
+    `/app/organizations/${funderOrganizationId}/funder/funding/${invoiceId}`,
+  );
+  await expect(
+    page.getByRole("heading", { name: "Fund and release advance" }),
+  ).toBeVisible();
+  await expect(page.getByText("800.0000000 USDC")).toBeVisible();
+  await expect(page.getByText("fund_and_advance")).toBeVisible();
+  await page.getByRole("checkbox", { name: /I acknowledge/ }).check();
+  await page.getByRole("button", { name: "Prepare transaction" }).click();
+  await expect(page.getByText("prepared", { exact: true })).toBeVisible();
+  await page
+    .getByRole("checkbox", {
+      name: /I authorize this exact fictional Testnet transaction/,
+    })
+    .check();
+  await page.getByRole("button", { name: "Authorize and submit" }).click();
+  await expect(page.getByText("reconciled", { exact: true })).toBeVisible({
+    timeout: 20_000,
+  });
+  await expect(page.getByRole("status")).toContainText(
+    "confirmed, indexed, and reconciled",
+  );
+  await page.goto(
+    `/app/organizations/${organizationId}/seller/invoices/${invoiceId}`,
+  );
+  await expect(page.locator(".page-header .state")).toHaveText("Advanced");
 });

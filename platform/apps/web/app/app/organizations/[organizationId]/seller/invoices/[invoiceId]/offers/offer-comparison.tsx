@@ -188,6 +188,7 @@ export function OfferComparison({
                 {context.invoice.assetCode}
               </strong>
             </div>
+            <a className="button" href={`/app/organizations/${selected.funderOrganizationId}/funder/funding/${context.invoice.id}`}>Continue to funding authorization</a>
           </>
         ) : (
           <>

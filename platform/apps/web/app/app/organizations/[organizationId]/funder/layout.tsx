@@ -35,7 +35,7 @@ export default async function FunderLayout({
           >
             Opportunities
           </Link>
-          <a aria-disabled="true">Active financing</a>
+          <span className="sidebar-label">Active financing appears after offer acceptance</span>
           <a aria-disabled="true">Portfolio</a>
           <a aria-disabled="true">Mandates</a>
         </nav>

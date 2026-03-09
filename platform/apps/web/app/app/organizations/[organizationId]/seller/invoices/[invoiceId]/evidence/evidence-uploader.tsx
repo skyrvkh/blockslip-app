@@ -77,7 +77,7 @@ export function EvidenceUploader({ organizationId, context }: { organizationId: 
       setFiles(next.evidence.files);
       setReadyToReview(next.invoice.state === "ready_to_submit");
       const document = next.evidence.files.find((item) => item.id === documentId);
-      if (document?.status === "ready") { setState("ready"); setProgress(100); return; }
+      if (document?.status === "ready" && next.invoice.state === "ready_to_submit") { setState("ready"); setProgress(100); return; }
       if (document?.status === "rejected") throw new Error(document.failureCode ?? "DOCUMENT_REJECTED");
     }
     throw new Error("DOCUMENT_PROCESSING_TIMEOUT");
