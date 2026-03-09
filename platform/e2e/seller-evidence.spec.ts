@@ -4,8 +4,9 @@ import { expect, test } from "@playwright/test";
 const organizationId = "10000000-0000-4000-8000-000000000001";
 const verifierOrganizationId = "10000000-0000-4000-8000-000000000003";
 const funderOrganizationId = "10000000-0000-4000-8000-000000000002";
+const buyerOrganizationId = "10000000-0000-4000-8000-000000000004";
 
-test("seller, verifier, and funder complete an offer acceptance lifecycle", async ({
+test("seller, verifier, funder, and buyer complete the canonical financing lifecycle", async ({
   page,
   request,
 }) => {
@@ -174,4 +175,38 @@ test("seller, verifier, and funder complete an offer acceptance lifecycle", asyn
     `/app/organizations/${organizationId}/seller/invoices/${invoiceId}`,
   );
   await expect(page.locator(".page-header .state")).toHaveText("Advanced");
+  await page.goto(
+    `/app/organizations/${buyerOrganizationId}/buyer/repayments/${invoiceId}`,
+  );
+  await expect(
+    page.getByRole("heading", { name: "Repay financed invoice" }),
+  ).toBeVisible();
+  await expect(page.getByLabel("Repayment amount")).toHaveValue("1000.0000000");
+  const preview = page.getByRole("region", { name: "Exact allocation preview" });
+  await expect(preview.getByText("800.0000000 USDC")).toBeVisible();
+  await expect(preview.getByText("100.0000000 USDC")).toBeVisible();
+  await expect(preview.getByText("20.0000000 USDC")).toBeVisible();
+  await expect(preview.getByText("80.0000000 USDC")).toBeVisible();
+  await page.getByRole("checkbox", { name: /I acknowledge/ }).check();
+  await page.getByRole("button", { name: "Prepare repayment" }).click();
+  await expect(page.getByText("prepared", { exact: true })).toBeVisible();
+  await page
+    .getByRole("checkbox", {
+      name: /I authorize this exact fictional Testnet repayment/,
+    })
+    .check();
+  await page
+    .getByRole("button", { name: "Authorize and submit repayment" })
+    .click();
+  await expect(page.getByText("settled", { exact: true })).toBeVisible({
+    timeout: 20_000,
+  });
+  const settlement = page.getByRole("status");
+  await expect(settlement).toContainText("900.0000000 USDC");
+  await expect(settlement).toContainText("20.0000000 USDC");
+  await expect(settlement).toContainText("80.0000000 USDC");
+  await page.goto(
+    `/app/organizations/${organizationId}/seller/invoices/${invoiceId}`,
+  );
+  await expect(page.locator(".page-header .state")).toHaveText("Settled");
 });
