@@ -12,6 +12,8 @@ export const sandboxIds = Object.freeze({
   sellerWalletBindingId: "70000000-0000-4000-8000-000000000001",
   verifierOrganizationId: "10000000-0000-4000-8000-000000000003",
   verifierUserId: "20000000-0000-4000-8000-000000000003",
+  funderWalletBindingId: "70000000-0000-4000-8000-000000000002",
+  funderMandateId: "90000000-0000-4000-8000-000000000001",
 });
 
 export async function seedSandbox(connectionString: string): Promise<void> {
@@ -27,6 +29,8 @@ export async function seedSandbox(connectionString: string): Promise<void> {
       [sandboxIds.sellerOrganizationId, sandboxIds.sellerUserId, sandboxIds.funderOrganizationId, sandboxIds.funderUserId,sandboxIds.verifierOrganizationId,sandboxIds.verifierUserId]);
     await pool.query("INSERT INTO platform.buyers(id,organization_id,display_label,eligible) VALUES($1,$2,'Aurora Retail (Fictional)',true) ON CONFLICT(id) DO NOTHING", [sandboxIds.buyerId,sandboxIds.sellerOrganizationId]);
     await pool.query("INSERT INTO platform.wallet_bindings(id,organization_id,network,public_address,status) VALUES($1,$2,'testnet','GAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAWHF','active') ON CONFLICT(organization_id,network) DO UPDATE SET status='active'", [sandboxIds.sellerWalletBindingId,sandboxIds.sellerOrganizationId]);
+    await pool.query("INSERT INTO platform.wallet_bindings(id,organization_id,network,public_address,status) VALUES($1,$2,'testnet','GBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBC','active') ON CONFLICT(organization_id,network) DO UPDATE SET status='active'", [sandboxIds.funderWalletBindingId,sandboxIds.funderOrganizationId]);
+    await pool.query("INSERT INTO finance.funder_mandates(id,funder_organization_id,asset_contract,maximum_single_advance,maximum_total_exposure,maximum_tenor_days,status) VALUES($1,$2,$3,100000000000,500000000000,90,'active') ON CONFLICT(funder_organization_id,asset_contract) DO UPDATE SET status='active',maximum_single_advance=EXCLUDED.maximum_single_advance,maximum_total_exposure=EXCLUDED.maximum_total_exposure,maximum_tenor_days=EXCLUDED.maximum_tenor_days,updated_at=clock_timestamp()", [sandboxIds.funderMandateId,sandboxIds.funderOrganizationId,sandboxIds.usdcAssetContract]);
     const existing = await pool.query("SELECT id FROM invoice.invoices WHERE organization_id = $1 AND invoice_number = 'INV-1000-DEMO'", [sandboxIds.sellerOrganizationId]);
     if (!existing.rowCount) {
       const digest = (value: string): Buffer => createHash("sha256").update(value).digest();

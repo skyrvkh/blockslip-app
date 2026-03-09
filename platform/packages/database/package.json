@@ -22,6 +22,7 @@
     "typecheck": "tsc -p tsconfig.json --noEmit"
   },
   "dependencies": {
+    "@blockslips/domain": "workspace:*",
     "pg": "latest"
   },
   "devDependencies": {

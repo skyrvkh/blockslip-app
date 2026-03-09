@@ -142,6 +142,9 @@ importers:
 
   packages/database:
     dependencies:
+      '@blockslips/domain':
+        specifier: workspace:*
+        version: link:../domain
       pg:
         specifier: latest
         version: 8.22.0
@@ -217,6 +220,34 @@ importers:
       '@blockslips/documents':
         specifier: workspace:*
         version: link:../../packages/documents
+      '@blockslips/logging':
+        specifier: workspace:*
+        version: link:../../packages/logging
+      pg:
+        specifier: latest
+        version: 8.22.0
+    devDependencies:
+      '@types/node':
+        specifier: 'catalog:'
+        version: 26.1.1
+      '@types/pg':
+        specifier: latest
+        version: 8.20.0
+      tsx:
+        specifier: latest
+        version: 4.23.0
+      typescript:
+        specifier: 'catalog:'
+        version: 5.9.3
+      vitest:
+        specifier: 'catalog:'
+        version: 4.1.10(@types/node@26.1.1)(jsdom@29.1.1)(vite@8.1.4(@types/node@26.1.1)(esbuild@0.28.1)(tsx@4.23.0))
+
+  services/offer-worker:
+    dependencies:
+      '@blockslips/database':
+        specifier: workspace:*
+        version: link:../../packages/database
       '@blockslips/logging':
         specifier: workspace:*
         version: link:../../packages/logging
