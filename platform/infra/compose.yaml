@@ -13,6 +13,7 @@ x-app-environment: &app-environment
   S3_SECRET_ACCESS_KEY: blockslips_local_secret
   S3_QUARANTINE_BUCKET: quarantine
   CURSOR_SIGNING_SECRET: sandbox-only-compose-cursor-secret
+  COMPLIANCE_PROVIDER_URL: http://mock-compliance:4100
 
 x-worker: &worker
   build:
@@ -82,6 +83,26 @@ services:
       retries: 30
     networks: [integration]
 
+  mock-compliance:
+    build:
+      context: ..
+      dockerfile: infra/Dockerfile
+      target: sandbox
+    command: ["pnpm", "--filter", "@blockslips/mock-compliance", "start"]
+    environment:
+      NODE_ENV: production
+      DELIVERY_PROFILE: sandbox_testnet
+      PORT: "4100"
+    ports: ["14100:4100"]
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:4100/health/live').then(r=>{if(!r.ok)process.exit(1)})"]
+      interval: 5s
+      timeout: 4s
+      retries: 30
+    restart: unless-stopped
+    networks: [integration]
+    init: true
+
   migrate:
     build:
       context: ..
@@ -100,6 +121,9 @@ services:
     <<: *worker
     command: ["pnpm", "--filter", "@blockslips/api", "start"]
     ports: ["4000:4000"]
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+      mock-compliance: { condition: service_healthy }
     healthcheck:
       test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:4000/health/ready').then(r=>{if(!r.ok)process.exit(1)})"]
       interval: 5s
