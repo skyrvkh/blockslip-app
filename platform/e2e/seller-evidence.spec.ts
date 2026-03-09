@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import { expect, test } from "@playwright/test";
 
 const organizationId = "10000000-0000-4000-8000-000000000001";
+const verifierOrganizationId = "10000000-0000-4000-8000-000000000003";
 
 test("seller uploads, reviews, and submits a fictional invoice through the browser", async ({ page, request }) => {
   const reference = `E2E-${Date.now()}`;
@@ -34,4 +35,14 @@ test("seller uploads, reviews, and submits a fictional invoice through the brows
   await page.getByRole("button", { name: "Submit for verification" }).click();
   await expect(page.getByRole("heading", { name: `Invoice ${reference}` })).toBeVisible({ timeout: 20_000 });
   await expect(page.locator(".page-header .state")).toHaveText("Submitted");
+  await page.goto(`/app/organizations/${verifierOrganizationId}/verifier/reviews`);
+  await expect(page.getByRole("heading", { name: "Verification review queue" })).toBeVisible();
+  await page.getByRole("link", { name: `Review ${reference}` }).first().click();
+  await expect(page.getByRole("heading", { name: `Verify invoice ${reference}` })).toBeVisible();
+  await page.getByRole("button", { name: "Claim review" }).click();
+  await expect(page.getByRole("button", { name: "Record decision" })).toBeVisible();
+  await page.getByRole("button", { name: "Record decision" }).click();
+  await expect(page.getByRole("status")).toContainText("verified");
+  await page.goto(`/app/organizations/${organizationId}/seller/invoices/${invoiceId}`);
+  await expect(page.locator(".page-header .state")).toHaveText("Verified");
 });

@@ -1,0 +1,1 @@
+export default function QueueLoading(){return <section className="panel" aria-busy="true" aria-live="polite"><h1>Loading verification queue…</h1><p className="muted">Resolving eligible assignment scopes.</p></section>}

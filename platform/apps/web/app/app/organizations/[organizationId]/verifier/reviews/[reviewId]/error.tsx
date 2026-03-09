@@ -1,0 +1,1 @@
+"use client";export default function ReviewError({reset}:{reset:()=>void}){return <section className="panel" role="alert"><h1>Verification review unavailable</h1><p>No decision was recorded. Reload the authorized review context.</p><button className="button" type="button" onClick={reset}>Reload review</button></section>}

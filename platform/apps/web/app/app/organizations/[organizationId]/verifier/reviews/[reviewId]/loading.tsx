@@ -1,0 +1,1 @@
+export default function ReviewLoading(){return <section className="panel" aria-busy="true" aria-live="polite"><h1>Loading verification review…</h1><p className="muted">Retrieving the authorized frozen snapshot.</p></section>}
