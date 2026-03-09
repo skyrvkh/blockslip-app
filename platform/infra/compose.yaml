@@ -1,0 +1,149 @@
+name: blockslips
+
+x-app-environment: &app-environment
+  NODE_ENV: production
+  DELIVERY_PROFILE: sandbox_testnet
+  STELLAR_NETWORK: local
+  DATABASE_URL: postgresql://blockslips:blockslips_local@postgres:5432/blockslips
+  REDIS_URL: redis://:blockslips_local@redis:6379/0
+  S3_ENDPOINT: http://minio:9000
+  S3_PUBLIC_ENDPOINT: http://127.0.0.1:59000
+  S3_REGION: us-east-1
+  S3_ACCESS_KEY_ID: blockslips
+  S3_SECRET_ACCESS_KEY: blockslips_local_secret
+  S3_QUARANTINE_BUCKET: quarantine
+  CURSOR_SIGNING_SECRET: sandbox-only-compose-cursor-secret
+
+x-worker: &worker
+  build:
+    context: ..
+    dockerfile: infra/Dockerfile
+    target: sandbox
+  environment: *app-environment
+  restart: unless-stopped
+  depends_on:
+    migrate:
+      condition: service_completed_successfully
+  networks: [application, data, integration]
+  init: true
+
+services:
+  postgres:
+    image: postgres:17-alpine@sha256:979c4379dd698aba0b890599a6104e082035f98ef31d9b9291ec22f2b13059ca
+    environment:
+      POSTGRES_DB: blockslips
+      POSTGRES_USER: blockslips
+      POSTGRES_PASSWORD: blockslips_local
+    ports: ["55432:5432"]
+    volumes: ["postgres-data:/var/lib/postgresql/data"]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U blockslips -d blockslips"]
+      interval: 3s
+      timeout: 3s
+      retries: 30
+    networks: [data]
+
+  redis:
+    image: redis:8-alpine@sha256:9d317178eceac8454a2284a9e6df2466b93c745529947f0cd42a0fa9609d7005
+    command: ["redis-server", "--requirepass", "blockslips_local", "--appendonly", "yes"]
+    ports: ["56379:6379"]
+    volumes: ["redis-data:/data"]
+    healthcheck:
+      test: ["CMD", "redis-cli", "-a", "blockslips_local", "PING"]
+      interval: 3s
+      timeout: 3s
+      retries: 30
+    networks: [data]
+
+  minio:
+    image: minio/minio@sha256:14cea493d9a34af32f524e538b8346cf79f3321eff8e708c1e2960462bd8936e
+    command: server /data --console-address :9001
+    environment:
+      MINIO_ROOT_USER: blockslips
+      MINIO_ROOT_PASSWORD: blockslips_local_secret
+      MINIO_KMS_SECRET_KEY: blockslips-local-key:fv0+zzEmWMjtSkonA3sSGLbZgWktLwCUZIZsan7vhY4=
+      MINIO_API_CORS_ALLOW_ORIGIN: http://127.0.0.1:3000,http://localhost:3000
+    ports: ["59000:9000", "59001:9001"]
+    volumes: ["object-data:/data"]
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:9000/minio/health/live"]
+      interval: 5s
+      timeout: 3s
+      retries: 30
+    networks: [data]
+
+  mailpit:
+    image: axllent/mailpit@sha256:5a49a77c5bdbe7c5474450b4f46348d09949df3695257729c93a30369382d4f6
+    ports: ["11025:1025", "18025:8025"]
+    healthcheck:
+      test: ["CMD", "/mailpit", "readyz"]
+      interval: 5s
+      timeout: 3s
+      retries: 30
+    networks: [integration]
+
+  migrate:
+    build:
+      context: ..
+      dockerfile: infra/Dockerfile
+      target: sandbox
+    command: ["sh", "-c", "pnpm --filter @blockslips/database db:migrate && pnpm --filter @blockslips/database db:seed"]
+    environment: *app-environment
+    depends_on:
+      postgres: { condition: service_healthy }
+      minio: { condition: service_healthy }
+      redis: { condition: service_healthy }
+    restart: "no"
+    networks: [data]
+
+  api:
+    <<: *worker
+    command: ["pnpm", "--filter", "@blockslips/api", "start"]
+    ports: ["4000:4000"]
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:4000/health/ready').then(r=>{if(!r.ok)process.exit(1)})"]
+      interval: 5s
+      timeout: 4s
+      retries: 30
+
+  document-worker:
+    <<: *worker
+    command: ["pnpm", "--filter", "@blockslips/document-worker", "start"]
+
+  offer-worker:
+    <<: *worker
+    command: ["pnpm", "--filter", "@blockslips/offer-worker", "start"]
+
+  funding-worker:
+    <<: *worker
+    command: ["pnpm", "--filter", "@blockslips/funding-worker", "start"]
+
+  repayment-worker:
+    <<: *worker
+    command: ["pnpm", "--filter", "@blockslips/repayment-worker", "start"]
+
+  web:
+    <<: *worker
+    command: ["pnpm", "--filter", "@blockslips/web", "start"]
+    environment:
+      <<: *app-environment
+      BLOCKSLIPS_API_URL: http://api:4000
+      NEXT_TELEMETRY_DISABLED: "1"
+    ports: ["3000:3000"]
+    depends_on:
+      api: { condition: service_healthy }
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000').then(r=>{if(!r.ok)process.exit(1)})"]
+      interval: 5s
+      timeout: 4s
+      retries: 30
+
+volumes:
+  postgres-data:
+  redis-data:
+  object-data:
+
+networks:
+  application:
+  data:
+  integration:
