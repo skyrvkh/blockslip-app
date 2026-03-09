@@ -156,7 +156,7 @@ export class SubmissionRepository {
         JOIN invoice.invoices other_invoice ON other_invoice.id=other_document.invoice_id
         WHERE current_document.evidence_set_id=$1 AND current_document.category='invoice_pdf' AND current_document.status='ready'
           AND other_document.category='invoice_pdf' AND other_document.status='ready'
-          AND other_invoice.state IN ('submitted','duplicate_review_required','verified','offer_made','offer_accepted','funded','advanced','repaid','past_due','defaulted','settled')
+          AND other_invoice.state IN ('submitted','duplicate_review_required','verified','offer_made','offer_accepted','funded','advanced','partially_repaid','repaid','past_due','defaulted','settled')
       ) AS duplicate`, [input.evidenceVersionId]);
       const outcome = duplicate.rows[0]?.duplicate ? "duplicate_review_required" : "submitted";
       const now = new Date();

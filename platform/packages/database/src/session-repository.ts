@@ -13,6 +13,7 @@ const rolePermissions: Readonly<Record<string, readonly string[]>> = Object.free
   seller_member: ["invoice.create", "invoice.read", "invoice.evidence.upload", "invoice.submit", "offer.read", "offer.accept"],
   funder_member: ["opportunity.read", "offer.create", "offer.read", "offer.withdraw", "funding.read", "funding.prepare", "funding.authorize"],
   verifier: ["verification.read", "verification.claim", "verification.decide"],
+  buyer_representative: ["repayment.read", "repayment.prepare", "repayment.authorize"],
 });
 
 export class SessionRepository {

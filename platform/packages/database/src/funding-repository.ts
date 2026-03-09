@@ -468,6 +468,21 @@ export class FundingRepository {
         [row.invoice_id, now],
       );
       if (!invoice.rowCount) throw new FundingError("FUNDING_STATE_CONFLICT");
+      const paymentReference = `BS-${row.invoice_id.replaceAll("-", "").slice(0, 12)}-${row.id.replaceAll("-", "").slice(0, 8)}`.toUpperCase();
+      const instruction = await client.query(
+        `INSERT INTO servicing.payment_instructions(id,organization_id,payer_organization_id,invoice_id,network,asset_contract,destination_contract_address,payment_reference,maximum_amount,state,expires_at,created_at,updated_at)
+         SELECT $1,i.organization_id,b.debtor_organization_id,i.id,'testnet',$2,$3,$4,i.invoice_amount,'issued',GREATEST(i.due_at+interval '90 days',$5::timestamptz+interval '7 days'),$5,$5
+         FROM invoice.invoices i JOIN platform.buyers b ON b.id=i.buyer_id AND b.organization_id=i.organization_id
+         WHERE i.id=$6 AND b.debtor_organization_id IS NOT NULL
+         ON CONFLICT DO NOTHING`,
+        [randomUUID(), row.asset_contract, contractAddress, paymentReference, now, row.invoice_id],
+      );
+      if (!instruction.rowCount)
+        throw new FundingError("FUNDING_STATE_CONFLICT");
+      await client.query(
+        "INSERT INTO servicing.repayment_totals(invoice_id) VALUES($1) ON CONFLICT(invoice_id) DO NOTHING",
+        [row.invoice_id],
+      );
       await client.query(
         "UPDATE finance.exposure_reservations SET state='funded',updated_at=$2 WHERE offer_id=$1 AND state='reserved'",
         [row.offer_id, now],
