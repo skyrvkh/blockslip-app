@@ -10,6 +10,7 @@ export type RuntimeConfig = Readonly<{
   cursorSigningSecret: string;
   objectStorage: {
     endpoint: string;
+    publicEndpoint?: string;
     region: string;
     accessKeyId: string;
     secretAccessKey: string;
@@ -47,6 +48,9 @@ export function loadRuntimeConfig(environment: NodeJS.ProcessEnv = process.env):
     cursorSigningSecret: environment.CURSOR_SIGNING_SECRET ?? "sandbox-only-cursor-signing-secret",
     objectStorage: {
       endpoint: environment.S3_ENDPOINT ?? "http://127.0.0.1:59000",
+      ...(environment.S3_PUBLIC_ENDPOINT
+        ? { publicEndpoint: environment.S3_PUBLIC_ENDPOINT }
+        : {}),
       region: environment.S3_REGION ?? "us-east-1",
       accessKeyId: environment.S3_ACCESS_KEY_ID ?? "blockslips",
       secretAccessKey: environment.S3_SECRET_ACCESS_KEY ?? "blockslips_local_secret",

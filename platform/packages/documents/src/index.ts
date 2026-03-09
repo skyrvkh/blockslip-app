@@ -10,6 +10,7 @@ import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
 
 export type ObjectStorageConfig = Readonly<{
   endpoint: string;
+  publicEndpoint?: string;
   region: string;
   accessKeyId: string;
   secretAccessKey: string;
@@ -25,6 +26,7 @@ export type UploadAuthorization = Readonly<{
 export class PrivateObjectStorage {
   public readonly bucket: string;
   private readonly client: S3Client;
+  private readonly signingClient: S3Client;
 
   public constructor(config: ObjectStorageConfig) {
     this.bucket = config.bucket;
@@ -34,6 +36,14 @@ export class PrivateObjectStorage {
       forcePathStyle: true,
       credentials: { accessKeyId: config.accessKeyId, secretAccessKey: config.secretAccessKey },
     });
+    this.signingClient = config.publicEndpoint && config.publicEndpoint !== config.endpoint
+      ? new S3Client({
+          endpoint: config.publicEndpoint,
+          region: config.region,
+          forcePathStyle: true,
+          credentials: { accessKeyId: config.accessKeyId, secretAccessKey: config.secretAccessKey },
+        })
+      : this.client;
   }
 
   public async ensureBucket(): Promise<void> {
@@ -46,6 +56,10 @@ export class PrivateObjectStorage {
         await this.client.send(new HeadBucketCommand({ Bucket: this.bucket })).catch(() => Promise.reject(error));
       }
     }
+  }
+
+  public async healthcheck(): Promise<void> {
+    await this.client.send(new HeadBucketCommand({ Bucket: this.bucket }));
   }
 
   public async authorizeUpload(input: {
@@ -65,7 +79,7 @@ export class PrivateObjectStorage {
       ServerSideEncryption: "AES256",
     });
     return {
-      url: await getSignedUrl(this.client, command, { expiresIn: input.expiresInSeconds }),
+      url: await getSignedUrl(this.signingClient, command, { expiresIn: input.expiresInSeconds }),
       expiresInSeconds: input.expiresInSeconds,
       requiredHeaders: {
         "content-type": input.contentType,
