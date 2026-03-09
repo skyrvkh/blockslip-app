@@ -11,10 +11,11 @@ import { ObjectStorageProvider } from "./object-storage.provider.js";
 import { SubmissionController } from "./submission.controller.js";
 import { VerificationController } from "./verification.controller.js";
 import { OfferController } from "./offer.controller.js";
+import { FundingController } from "./funding.controller.js";
 
 export function createAppModule(config: RuntimeConfig): Type<unknown> {
   @Module({
-    controllers: [HealthController, PlatformContextController, SessionController, InvoiceController, EvidenceController, SubmissionController, VerificationController, OfferController],
+    controllers: [HealthController, PlatformContextController, SessionController, InvoiceController, EvidenceController, SubmissionController, VerificationController, OfferController, FundingController],
     providers: [{ provide: "RuntimeConfig", useValue: config }, DatabaseProvider, ObjectStorageProvider, SandboxAuthGuard],
   })
   class AppModule {}

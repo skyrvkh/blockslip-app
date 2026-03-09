@@ -8,3 +8,4 @@ export * from "./evidence-repository.js";
 export * from "./submission-repository.js";
 export * from "./verification-repository.js";
 export * from "./offer-repository.js";
+export * from "./funding-repository.js";
