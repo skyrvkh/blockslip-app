@@ -3,8 +3,9 @@ import { expect, test } from "@playwright/test";
 
 const organizationId = "10000000-0000-4000-8000-000000000001";
 const verifierOrganizationId = "10000000-0000-4000-8000-000000000003";
+const funderOrganizationId = "10000000-0000-4000-8000-000000000002";
 
-test("seller uploads, reviews, and submits a fictional invoice through the browser", async ({ page, request }) => {
+test("seller, verifier, and funder complete an offer acceptance lifecycle", async ({ page, request }) => {
   const reference = `E2E-${Date.now()}`;
   const created = await request.post(`http://127.0.0.1:4000/v1/organizations/${organizationId}/invoices`, {
     headers: {
@@ -45,4 +46,26 @@ test("seller uploads, reviews, and submits a fictional invoice through the brows
   await expect(page.getByRole("status")).toContainText("verified");
   await page.goto(`/app/organizations/${organizationId}/seller/invoices/${invoiceId}`);
   await expect(page.locator(".page-header .state")).toHaveText("Verified");
+  await page.goto(`/app/organizations/${funderOrganizationId}/funder/opportunities`);
+  await expect(page.getByRole("heading", { name: "Verified invoice opportunities" })).toBeVisible();
+  await page.getByRole("link", { name: `Review opportunity ${reference}` }).first().click();
+  await expect(page.getByRole("heading", { name: "Structure financing offer" })).toBeVisible();
+  await expect(page.getByLabel("Advance amount")).toHaveValue("8000000000");
+  await expect(page.getByLabel("Funder repayment")).toHaveValue("9000000000");
+  await expect(page.getByLabel("Platform fee")).toHaveValue("200000000");
+  await expect(page.getByText("80.0000000 USDC")).toBeVisible();
+  await page.getByRole("checkbox", { name: /I accept the fictional Testnet financing disclosure/ }).check();
+  await page.getByRole("button", { name: "Create financing offer" }).click();
+  await expect(page.getByRole("status")).toContainText("available to the seller");
+  await page.goto(`/app/organizations/${organizationId}/seller/invoices/${invoiceId}`);
+  await expect(page.locator(".page-header .state")).toHaveText("Offer received");
+  await page.getByRole("link", { name: "Compare financing offers" }).click();
+  await expect(page.getByRole("heading", { name: "Compare financing offers" })).toBeVisible();
+  await expect(page.getByText("800.0000000 USDC")).toBeVisible();
+  await page.getByRole("radio", { name: "Select offer" }).check();
+  await page.getByRole("checkbox", { name: /I accept the selected terms/ }).check();
+  await page.getByRole("button", { name: "Accept selected offer" }).click();
+  await expect(page.getByRole("status")).toContainText("exposure reservation");
+  await page.getByRole("link", { name: "Back to invoice" }).click();
+  await expect(page.locator(".page-header .state")).toHaveText("Offer accepted");
 });
