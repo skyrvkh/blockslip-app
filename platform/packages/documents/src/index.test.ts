@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { PrivateObjectStorage } from "./index.js";
 
 describe("private object storage endpoints", () => {
-  it("uses the public endpoint only for browser upload authorization", async () => {
+  it("uses the public endpoint for time-limited browser authorizations", async () => {
     const storage = new PrivateObjectStorage({
       endpoint: "http://minio:9000",
       publicEndpoint: "http://127.0.0.1:59000",
@@ -25,5 +25,8 @@ describe("private object storage endpoints", () => {
       "content-type": "application/pdf",
       "x-amz-server-side-encryption": "AES256",
     });
+    const download = await storage.authorizeDownload("exports/fictional/audit.jsonl", 300);
+    expect(new URL(download.url).origin).toBe("http://127.0.0.1:59000");
+    expect(new URL(download.url).pathname).toBe("/quarantine/exports/fictional/audit.jsonl");
   });
 });

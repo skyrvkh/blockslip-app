@@ -23,6 +23,8 @@ export type UploadAuthorization = Readonly<{
   requiredHeaders: Readonly<Record<string, string>>;
 }>;
 
+export type DownloadAuthorization = Readonly<{ url:string; expiresInSeconds:number }>;
+
 export class PrivateObjectStorage {
   public readonly bucket: string;
   private readonly client: S3Client;
@@ -108,5 +110,13 @@ export class PrivateObjectStorage {
     const result = await this.client.send(new GetObjectCommand({ Bucket: this.bucket, Key: key, ChecksumMode: "ENABLED" }));
     if (!result.Body) throw new Error("OBJECT_BODY_MISSING");
     return result.Body.transformToByteArray();
+  }
+
+  public async write(input:{key:string;body:Uint8Array;contentType:string;sha256Hex:string}):Promise<void>{
+    await this.client.send(new PutObjectCommand({Bucket:this.bucket,Key:input.key,Body:input.body,ContentType:input.contentType,ChecksumSHA256:Buffer.from(input.sha256Hex,"hex").toString("base64"),ServerSideEncryption:"AES256"}));
+  }
+
+  public async authorizeDownload(key:string,expiresInSeconds=300):Promise<DownloadAuthorization>{
+    return{url:await getSignedUrl(this.signingClient,new GetObjectCommand({Bucket:this.bucket,Key:key,ChecksumMode:"ENABLED"}),{expiresIn:expiresInSeconds}),expiresInSeconds};
   }
 }

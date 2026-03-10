@@ -10,12 +10,12 @@ export type SessionMembership = Readonly<{
 }>;
 
 const rolePermissions: Readonly<Record<string, readonly string[]>> = Object.freeze({
-  seller_member: ["invoice.create", "invoice.read", "invoice.evidence.upload", "invoice.submit", "offer.read", "offer.accept", "portfolio.read"],
-  funder_member: ["opportunity.read", "offer.create", "offer.read", "offer.withdraw", "funding.read", "funding.prepare", "funding.authorize", "portfolio.read"],
+  seller_member: ["invoice.create", "invoice.read", "invoice.evidence.upload", "invoice.submit", "offer.read", "offer.accept", "portfolio.read", "integration.read", "anchor.execute", "webhook.manage", "export.request", "export.read"],
+  funder_member: ["opportunity.read", "offer.create", "offer.read", "offer.withdraw", "funding.read", "funding.prepare", "funding.authorize", "portfolio.read", "integration.read", "anchor.execute", "webhook.manage", "export.request", "export.read"],
   verifier: ["verification.read", "verification.claim", "verification.decide"],
   buyer_representative: ["repayment.read", "repayment.prepare", "repayment.authorize"],
   compliance_officer: ["compliance.read", "compliance.screen", "compliance.decide"],
-  finance_operator: ["reconciliation.read", "reconciliation.run", "reconciliation.repair.propose", "reconciliation.repair.approve"],
+  finance_operator: ["reconciliation.read", "reconciliation.run", "reconciliation.repair.propose", "reconciliation.repair.approve", "integration.read", "anchor.execute", "webhook.manage", "export.request", "export.read"],
 });
 
 export class SessionRepository {

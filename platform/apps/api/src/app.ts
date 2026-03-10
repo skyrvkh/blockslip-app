@@ -19,17 +19,20 @@ export async function createBlockslipsApp(config: RuntimeConfig): Promise<NestFa
     intercept(context: ExecutionContext, next: CallHandler) {
       return next.handle().pipe(catchError((error: Error & { code?: string; status?: number }) => {
         const request = context.switchToHttp().getRequest<{ headers: Record<string, unknown>; method: string; routeOptions?: { url?: string } }>();
-        logger.error({
+        const statusCode = error.status ?? 500;
+        const details = {
           correlationId: request.headers["x-correlation-id"],
           method: request.method,
           route: request.routeOptions?.url,
-          statusCode: error.status ?? 500,
+          statusCode,
           errorType: error.name,
           errorCode: error.code ?? "UNCLASSIFIED_ERROR",
           ...(config.environment === "development" && error.stack
             ? { errorFrames: error.stack.split("\n").slice(1, 4).map((frame) => frame.trim()) }
             : {}),
-        }, "request failed");
+        };
+        if (statusCode >= 500) logger.error(details, "request failed");
+        else logger.warn(details, "request rejected");
         return throwError(() => error);
       }));
     },
