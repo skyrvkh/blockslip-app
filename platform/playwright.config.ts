@@ -14,7 +14,7 @@ export default defineConfig({
   webServer: [
     {
       command:
-        "pnpm turbo run build --filter=@blockslips/api --filter=@blockslips/document-worker --filter=@blockslips/mock-compliance && pnpm --parallel --filter @blockslips/api --filter @blockslips/document-worker --filter @blockslips/funding-worker --filter @blockslips/repayment-worker --filter @blockslips/mock-compliance dev",
+        "pnpm turbo run build --filter=@blockslips/api --filter=@blockslips/document-worker --filter=@blockslips/mock-compliance --filter=@blockslips/reconciliation-worker --filter=@blockslips/reporting-worker && pnpm --parallel --filter @blockslips/api --filter @blockslips/document-worker --filter @blockslips/funding-worker --filter @blockslips/repayment-worker --filter @blockslips/mock-compliance --filter @blockslips/reconciliation-worker --filter @blockslips/reporting-worker dev",
       url: "http://127.0.0.1:4000/health/live",
       reuseExistingServer: !process.env.CI,
       timeout: 120_000,

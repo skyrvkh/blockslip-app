@@ -209,4 +209,16 @@ test("seller, verifier, funder, and buyer complete the canonical financing lifec
     `/app/organizations/${organizationId}/seller/invoices/${invoiceId}`,
   );
   await expect(page.locator(".page-header .state")).toHaveText("Settled");
+  await page.goto(`/app/organizations/${organizationId}/seller/portfolio`);
+  await expect(page.getByRole("heading", { name: "Seller receivables" })).toBeVisible();
+  const sellerRow = page.getByRole("row", { name: new RegExp(reference) });
+  await expect(sellerRow).toContainText("1000.0000000");
+  await expect(sellerRow).toContainText("800.0000000");
+  await expect(sellerRow).toContainText("80.0000000");
+  await page.goto(`/app/organizations/${funderOrganizationId}/funder/portfolio`);
+  await expect(page.getByRole("heading", { name: "Funder portfolio" })).toBeVisible();
+  const funderRow = page.getByRole("row", { name: new RegExp(reference) });
+  await expect(funderRow).toContainText("900.0000000");
+  await expect(funderRow).toContainText("100.0000000");
+  await expect(funderRow).toContainText("0.0000000");
 });

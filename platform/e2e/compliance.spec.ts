@@ -24,6 +24,7 @@ test("compliance officer records and resolves a deterministic fictional screenin
   await page.getByRole("checkbox", { name: /fictional sandbox case decision/ }).check();
   await page.getByRole("button", { name: "Resolve compliance case" }).click();
   await expect(page.getByRole("status")).toContainText("false positive");
+  await page.reload();
   await expect(page.locator(".page-header .state")).toHaveText("approved");
   await expect(page.getByText("MANUAL_REVIEW_SCENARIO").first()).toBeVisible();
 });
