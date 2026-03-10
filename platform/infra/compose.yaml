@@ -146,6 +146,14 @@ services:
     <<: *worker
     command: ["pnpm", "--filter", "@blockslips/repayment-worker", "start"]
 
+  reconciliation-worker:
+    <<: *worker
+    command: ["pnpm", "--filter", "@blockslips/reconciliation-worker", "start"]
+
+  reporting-worker:
+    <<: *worker
+    command: ["pnpm", "--filter", "@blockslips/reporting-worker", "start"]
+
   web:
     <<: *worker
     command: ["pnpm", "--filter", "@blockslips/web", "start"]
