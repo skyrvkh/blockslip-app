@@ -1,0 +1,2 @@
+import{describe,expect,it}from"vitest";import{executeAnchor}from"./provider.js";
+describe("mock anchor",()=>{it("returns the same fictional provider reference for the same request",()=>{const input={transactionId:"10000000-0000-4000-8000-000000000001",organizationId:"10000000-0000-4000-8000-000000000001",direction:"deposit" as const,assetCode:"USDC" as const,amount:"10000000",scenario:"complete" as const,fictional:true as const,requestToken:"token"};expect(executeAnchor(input)).toEqual(executeAnchor(input));expect(executeAnchor(input).state).toBe("completed")});});
