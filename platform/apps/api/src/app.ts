@@ -1,8 +1,9 @@
 import { randomUUID } from "node:crypto";
 import { NestFactory } from "@nestjs/core";
-import { ValidationPipe } from "@nestjs/common";
+import { ValidationPipe, type CallHandler, type ExecutionContext, type NestInterceptor } from "@nestjs/common";
 import { FastifyAdapter, type NestFastifyApplication } from "@nestjs/platform-fastify";
 import { createLogger } from "@blockslips/logging";
+import { catchError, throwError } from "rxjs";
 import { createAppModule } from "./app.module.js";
 import type { RuntimeConfig } from "./runtime-config.js";
 
@@ -14,6 +15,26 @@ export async function createBlockslipsApp(config: RuntimeConfig): Promise<NestFa
   const app = await NestFactory.create<NestFastifyApplication>(createAppModule(config), adapter, { logger: false, abortOnError: false });
   const fastify = adapter.getInstance();
   app.useGlobalPipes(new ValidationPipe({ transform: true, whitelist: true, forbidNonWhitelisted: true }));
+  const errorLoggingInterceptor: NestInterceptor = {
+    intercept(context: ExecutionContext, next: CallHandler) {
+      return next.handle().pipe(catchError((error: Error & { code?: string; status?: number }) => {
+        const request = context.switchToHttp().getRequest<{ headers: Record<string, unknown>; method: string; routeOptions?: { url?: string } }>();
+        logger.error({
+          correlationId: request.headers["x-correlation-id"],
+          method: request.method,
+          route: request.routeOptions?.url,
+          statusCode: error.status ?? 500,
+          errorType: error.name,
+          errorCode: error.code ?? "UNCLASSIFIED_ERROR",
+          ...(config.environment === "development" && error.stack
+            ? { errorFrames: error.stack.split("\n").slice(1, 4).map((frame) => frame.trim()) }
+            : {}),
+        }, "request failed");
+        return throwError(() => error);
+      }));
+    },
+  };
+  app.useGlobalInterceptors(errorLoggingInterceptor);
 
   fastify.addHook("onRequest", async (request, reply) => {
     const supplied = request.headers["x-correlation-id"];

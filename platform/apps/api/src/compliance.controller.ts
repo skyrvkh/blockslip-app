@@ -27,7 +27,7 @@ export class ComplianceController {
   private readonly compliance: ComplianceRepository;
   public constructor(
     @Inject(DatabaseProvider) database: DatabaseProvider,
-    private readonly provider: ComplianceProvider,
+    @Inject(ComplianceProvider) private readonly provider: ComplianceProvider,
   ) {
     this.compliance = new ComplianceRepository(database.pool);
   }
