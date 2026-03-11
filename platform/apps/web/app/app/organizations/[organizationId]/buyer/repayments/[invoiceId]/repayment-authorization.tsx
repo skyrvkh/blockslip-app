@@ -2,6 +2,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import type { RepaymentContext, RepaymentRecord } from "@/lib/types";
+import { ChainWalletAction } from "@/components/chain-wallet-action";
 
 type ActiveRepayment = Pick<RepaymentRecord, "id" | "state" | "version">;
 
@@ -111,6 +112,7 @@ export function RepaymentAuthorization({
 
   return (
     <aside className="panel action-rail">
+      <ChainWalletAction organizationId={organizationId} action="repay" invoiceId={context.invoice.id} expectedInvoiceVersion={context.invoice.version} offerId={context.offer.id} requestedAmount={context.totals.outstanding} title="Repay with your wallet" {...(context.totals.outstanding===context.invoice.amountBaseUnits?{}:{disabledReason:"The real-chain sandbox accepts one full repayment only; use the legacy fixture to demonstrate partial repayments."})} />
       <span className={settled ? "state success" : active ? "state warning" : "badge"}>
         {settled ? "settled" : active ? active.state.replaceAll("_", " ") : "Payment ready"}
       </span>

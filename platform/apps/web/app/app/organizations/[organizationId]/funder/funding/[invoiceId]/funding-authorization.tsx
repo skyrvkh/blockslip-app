@@ -2,6 +2,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import type { FundingContext } from "@/lib/types";
+import { ChainWalletAction } from "@/components/chain-wallet-action";
 type Intent =
   | NonNullable<FundingContext["intent"]>
   | { id: string; state: string; version: number; transactionHash: null };
@@ -102,6 +103,7 @@ export function FundingAuthorization({
   const reconciled = intent?.state === "reconciled";
   return (
     <aside className="panel action-rail">
+      <ChainWalletAction organizationId={organizationId} action="fund_and_advance" invoiceId={context.invoice.id} expectedInvoiceVersion={context.invoice.version} offerId={context.offer.id} title="Fund with your wallet" />
       <span className={reconciled ? "state success" : "badge"}>
         {intent ? intent.state.replaceAll("_", " ") : "Ready to prepare"}
       </span>
