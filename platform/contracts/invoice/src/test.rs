@@ -42,6 +42,7 @@ impl Fixture {
                 verifier: verifier.clone(),
                 servicer: servicer.clone(),
                 platform_treasury: treasury.clone(),
+                buyer_payer: payer.clone(),
                 asset: asset.clone(),
                 buyer_commitment: BytesN::from_array(&env, &[2; 32]),
                 document_commitment: BytesN::from_array(&env, &[3; 32]),
@@ -72,8 +73,8 @@ impl Fixture {
         self.client.verify(&BytesN::from_array(&self.env, &[6; 32]));
     }
 
-    fn bind_canonical_offer(&self) {
-        self.client.bind_offer(&OfferTerms {
+    fn make_and_accept_canonical_offer(&self) {
+        self.client.make_offer(&OfferTerms {
             funder: self.funder.clone(),
             advance_principal: 800,
             financing_charge: 100,
@@ -81,6 +82,7 @@ impl Fixture {
             expires_at: 2_000,
             legal_terms_commitment: BytesN::from_array(&self.env, &[7; 32]),
         });
+        self.client.accept_offer();
     }
 
     fn fund(&self) {
@@ -93,7 +95,7 @@ impl Fixture {
 fn canonical_funding_and_partial_repayment_waterfall_is_exact() {
     let fixture = Fixture::new();
     fixture.advance_to_verified();
-    fixture.bind_canonical_offer();
+    fixture.make_and_accept_canonical_offer();
     fixture.fund();
 
     assert_eq!(fixture.token.balance(&fixture.funder), 0);
@@ -102,7 +104,7 @@ fn canonical_funding_and_partial_repayment_waterfall_is_exact() {
 
     fixture.token_admin.mint(&fixture.payer, &1_000);
     assert_eq!(
-        fixture.client.repay_and_distribute(&fixture.payer, &500),
+        fixture.client.repay_and_distribute(&500),
         500
     );
     let (state, balances) = fixture.client.get_state();
@@ -114,7 +116,7 @@ fn canonical_funding_and_partial_repayment_waterfall_is_exact() {
     assert_eq!(fixture.token.balance(&fixture.funder), 500);
 
     assert_eq!(
-        fixture.client.repay_and_distribute(&fixture.payer, &500),
+        fixture.client.repay_and_distribute(&500),
         500
     );
     let (state, balances) = fixture.client.get_state();
@@ -135,12 +137,12 @@ fn canonical_funding_and_partial_repayment_waterfall_is_exact() {
 fn repayment_is_capped_at_the_invoice_and_leaves_excess_with_payer() {
     let fixture = Fixture::new();
     fixture.advance_to_verified();
-    fixture.bind_canonical_offer();
+    fixture.make_and_accept_canonical_offer();
     fixture.fund();
     fixture.token_admin.mint(&fixture.payer, &1_100);
 
     assert_eq!(
-        fixture.client.repay_and_distribute(&fixture.payer, &1_100),
+        fixture.client.repay_and_distribute(&1_100),
         1_000
     );
     assert_eq!(fixture.token.balance(&fixture.payer), 100);
@@ -151,7 +153,14 @@ fn repayment_is_capped_at_the_invoice_and_leaves_excess_with_payer() {
 fn expired_offer_cannot_move_tokens() {
     let fixture = Fixture::new();
     fixture.advance_to_verified();
-    fixture.bind_canonical_offer();
+    fixture.client.make_offer(&OfferTerms {
+        funder: fixture.funder.clone(),
+        advance_principal: 800,
+        financing_charge: 100,
+        platform_fee: 20,
+        expires_at: 2_000,
+        legal_terms_commitment: BytesN::from_array(&fixture.env, &[7; 32]),
+    });
     fixture.token_admin.mint(&fixture.funder, &800);
     fixture.env.ledger().set_timestamp(2_001);
 
@@ -175,7 +184,7 @@ fn offer_economics_cannot_make_seller_residual_negative() {
         legal_terms_commitment: BytesN::from_array(&fixture.env, &[7; 32]),
     };
 
-    assert!(fixture.client.try_bind_offer(&invalid).is_err());
+    assert!(fixture.client.try_make_offer(&invalid).is_err());
     assert_eq!(fixture.client.get_state().0, InvoiceState::Verified);
 }
 
@@ -183,7 +192,7 @@ fn offer_economics_cannot_make_seller_residual_negative() {
 fn past_due_and_default_classification_preserve_repayment() {
     let fixture = Fixture::new();
     fixture.advance_to_verified();
-    fixture.bind_canonical_offer();
+    fixture.make_and_accept_canonical_offer();
     fixture.fund();
     fixture.env.ledger().set_timestamp(4_001);
     fixture.client.mark_past_due();
@@ -193,7 +202,7 @@ fn past_due_and_default_classification_preserve_repayment() {
     assert_eq!(fixture.client.get_state().0, InvoiceState::Defaulted);
 
     fixture.token_admin.mint(&fixture.payer, &1_000);
-    fixture.client.repay_and_distribute(&fixture.payer, &1_000);
+    fixture.client.repay_and_distribute(&1_000);
     assert_eq!(fixture.client.get_state().0, InvoiceState::Settled);
 }
 
@@ -201,7 +210,7 @@ fn past_due_and_default_classification_preserve_repayment() {
 fn state_changing_calls_record_expected_authorizers() {
     let fixture = Fixture::new();
     fixture.advance_to_verified();
-    fixture.bind_canonical_offer();
+    fixture.make_and_accept_canonical_offer();
 
     let auths = fixture.env.auths();
     let addresses: std::vec::Vec<Address> = auths.into_iter().map(|(address, _)| address).collect();
@@ -220,7 +229,7 @@ fn seller_can_cancel_only_before_an_offer_is_bound() {
     assert_eq!(fixture.client.get_state().0, InvoiceState::Cancelled);
     assert!(fixture
         .client
-        .try_bind_offer(&OfferTerms {
+        .try_make_offer(&OfferTerms {
             funder: fixture.funder.clone(),
             advance_principal: 800,
             financing_charge: 100,
@@ -244,6 +253,7 @@ fn calls_fail_without_required_address_authorization() {
             verifier: Address::generate(&env),
             servicer: Address::generate(&env),
             platform_treasury: Address::generate(&env),
+            buyer_payer: Address::generate(&env),
             asset: Address::generate(&env),
             buyer_commitment: BytesN::from_array(&env, &[2; 32]),
             document_commitment: BytesN::from_array(&env, &[3; 32]),

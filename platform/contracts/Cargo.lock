@@ -222,6 +222,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "blockslips-invoice-factory-contract"
+version = "0.1.0"
+dependencies = [
+ "blockslips-invoice-contract",
+ "soroban-sdk",
+]
+
+[[package]]
 name = "bs58"
 version = "0.5.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"

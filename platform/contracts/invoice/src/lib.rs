@@ -12,6 +12,9 @@ pub struct InvoiceTerms {
     pub verifier: Address,
     pub servicer: Address,
     pub platform_treasury: Address,
+    /// The wallet bound to the fictional buyer organization. It is public on
+    /// chain, unlike the buyer legal identity which remains a commitment.
+    pub buyer_payer: Address,
     pub asset: Address,
     pub buyer_commitment: BytesN<32>,
     pub document_commitment: BytesN<32>,
@@ -55,7 +58,7 @@ pub struct InvoiceCreatedV1 {
 
 #[contractevent]
 #[derive(Clone, Debug, Eq, PartialEq)]
-pub struct OfferBoundV1 {
+pub struct OfferMadeV1 {
     #[topic]
     pub invoice_id: BytesN<32>,
     #[topic]
@@ -64,6 +67,17 @@ pub struct OfferBoundV1 {
     pub financing_charge: i128,
     pub platform_fee: i128,
     pub expires_at: u64,
+}
+
+#[contractevent]
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct OfferAcceptedV1 {
+    #[topic]
+    pub invoice_id: BytesN<32>,
+    #[topic]
+    pub seller: Address,
+    #[topic]
+    pub funder: Address,
 }
 
 #[contractevent]
@@ -122,7 +136,8 @@ pub enum InvoiceState {
     Submitted,
     Verified,
     Rejected,
-    OfferBound,
+    OfferMade,
+    OfferAccepted,
     OfferExpired,
     Advanced,
     PartiallyRepaid,
@@ -185,6 +200,11 @@ impl InvoiceContract {
             || terms.servicer == terms.platform_treasury
             || terms.servicer == terms.asset
             || terms.platform_treasury == terms.asset
+            || terms.buyer_payer == terms.seller
+            || terms.buyer_payer == terms.verifier
+            || terms.buyer_payer == terms.servicer
+            || terms.buyer_payer == terms.platform_treasury
+            || terms.buyer_payer == terms.asset
         {
             return Err(ContractError::InvalidTerms);
         }
@@ -261,9 +281,10 @@ impl InvoiceContract {
         Ok(())
     }
 
-    pub fn bind_offer(env: Env, offer: OfferTerms) -> Result<(), ContractError> {
+    /// Funder makes an immutable offer. Seller acceptance is a separate
+    /// invocation so browser wallets never need co-signing support.
+    pub fn make_offer(env: Env, offer: OfferTerms) -> Result<(), ContractError> {
         let terms = Self::terms(env.clone());
-        terms.seller.require_auth();
         offer.funder.require_auth();
         Self::require_state(&env, InvoiceState::Verified)?;
         let funder_due = offer
@@ -286,7 +307,7 @@ impl InvoiceContract {
             return Err(ContractError::InvalidOffer);
         }
         env.storage().instance().set(&DataKey::Offer, &offer);
-        OfferBoundV1 {
+        OfferMadeV1 {
             invoice_id: terms.invoice_id,
             funder: offer.funder.clone(),
             advance_principal: offer.advance_principal,
@@ -295,12 +316,30 @@ impl InvoiceContract {
             expires_at: offer.expires_at,
         }
         .publish(&env);
-        Self::set_state(&env, InvoiceState::OfferBound);
+        Self::set_state(&env, InvoiceState::OfferMade);
+        Ok(())
+    }
+
+    pub fn accept_offer(env: Env) -> Result<(), ContractError> {
+        let terms = Self::terms(env.clone());
+        terms.seller.require_auth();
+        Self::require_state(&env, InvoiceState::OfferMade)?;
+        let offer = Self::offer(env.clone()).ok_or(ContractError::InvalidOffer)?;
+        if env.ledger().timestamp() > offer.expires_at {
+            return Err(ContractError::OfferExpired);
+        }
+        OfferAcceptedV1 {
+            invoice_id: terms.invoice_id,
+            seller: terms.seller,
+            funder: offer.funder,
+        }
+        .publish(&env);
+        Self::set_state(&env, InvoiceState::OfferAccepted);
         Ok(())
     }
 
     pub fn mark_offer_expired(env: Env) -> Result<(), ContractError> {
-        Self::require_state(&env, InvoiceState::OfferBound)?;
+        Self::require_state(&env, InvoiceState::OfferMade)?;
         let offer = Self::offer(env.clone()).ok_or(ContractError::InvalidOffer)?;
         if env.ledger().timestamp() <= offer.expires_at {
             return Err(ContractError::OfferNotExpired);
@@ -310,7 +349,7 @@ impl InvoiceContract {
     }
 
     pub fn fund_and_advance(env: Env) -> Result<(), ContractError> {
-        Self::require_state(&env, InvoiceState::OfferBound)?;
+        Self::require_state(&env, InvoiceState::OfferAccepted)?;
         let terms = Self::terms(env.clone());
         let offer = Self::offer(env.clone()).ok_or(ContractError::InvalidOffer)?;
         offer.funder.require_auth();
@@ -336,11 +375,7 @@ impl InvoiceContract {
         Ok(())
     }
 
-    pub fn repay_and_distribute(
-        env: Env,
-        payer: Address,
-        requested_amount: i128,
-    ) -> Result<i128, ContractError> {
+    pub fn repay_and_distribute(env: Env, requested_amount: i128) -> Result<i128, ContractError> {
         let state = Self::state(env.clone());
         if state != InvoiceState::Advanced
             && state != InvoiceState::PartiallyRepaid
@@ -352,8 +387,8 @@ impl InvoiceContract {
         if requested_amount <= 0 {
             return Err(ContractError::InvalidAmount);
         }
-        payer.require_auth();
         let terms = Self::terms(env.clone());
+        terms.buyer_payer.require_auth();
         let offer = Self::offer(env.clone()).ok_or(ContractError::InvalidOffer)?;
         let mut balances = Self::balances(env.clone());
         let outstanding = terms
@@ -396,13 +431,13 @@ impl InvoiceContract {
 
         let token = token::Client::new(&env, &terms.asset);
         if principal + charge > 0 {
-            token.transfer(&payer, &offer.funder, &(principal + charge));
+            token.transfer(&terms.buyer_payer, &offer.funder, &(principal + charge));
         }
         if fee > 0 {
-            token.transfer(&payer, &terms.platform_treasury, &fee);
+            token.transfer(&terms.buyer_payer, &terms.platform_treasury, &fee);
         }
         if seller > 0 {
-            token.transfer(&payer, &terms.seller, &seller);
+            token.transfer(&terms.buyer_payer, &terms.seller, &seller);
         }
 
         balances.total_repaid = balances
@@ -428,7 +463,7 @@ impl InvoiceContract {
         env.storage().instance().set(&DataKey::Balances, &balances);
         RepaymentAllocatedV1 {
             invoice_id: terms.invoice_id,
-            payer,
+            payer: terms.buyer_payer,
             accepted,
             principal,
             financing_charge: charge,
