@@ -1,6 +1,6 @@
 import { Writable } from "node:stream";
 import { describe, expect, it } from "vitest";
-import { createLogger } from "./index.js";
+import { createLogger, runtimeTelemetry, startTelemetry } from "./index.js";
 
 describe("privacy-safe logger", () => {
   it("redacts credentials and personal data", () => {
@@ -12,5 +12,12 @@ describe("privacy-safe logger", () => {
     expect(output).not.toContain("person@example.test");
     expect(output).toContain("[REDACTED]");
     expect(output).toContain("1000 USDC");
+  });
+  it("keeps telemetry a safe no-op when no collector is configured", async () => {
+    const previous=process.env.OTEL_EXPORTER_OTLP_ENDPOINT;delete process.env.OTEL_EXPORTER_OTLP_ENDPOINT;
+    const handle=startTelemetry({service:"test",environment:"test",deliveryProfile:"sandbox_testnet",version:"test"});
+    expect(handle.enabled).toBe(false);
+    const operation=runtimeTelemetry("test").start("unit.operation");operation.end("success");operation.end("failed");
+    await handle.shutdown();if(previous)process.env.OTEL_EXPORTER_OTLP_ENDPOINT=previous;
   });
 });

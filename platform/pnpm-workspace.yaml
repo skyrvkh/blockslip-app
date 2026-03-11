@@ -4,6 +4,7 @@ packages:
   - services/*
 allowBuilds:
   esbuild: true
+  protobufjs: true
   sharp: true
 catalog:
   '@types/node': latest

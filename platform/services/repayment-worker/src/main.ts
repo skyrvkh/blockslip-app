@@ -1,6 +1,6 @@
 import { setTimeout as delay } from "node:timers/promises";
 import { RepaymentRepository } from "@blockslips/database";
-import { createLogger } from "@blockslips/logging";
+import { createLogger, observeOperation } from "@blockslips/logging";
 import { Pool } from "pg";
 import { processServicing } from "./processor.js";
 const logger = createLogger({
@@ -26,7 +26,7 @@ process.on("SIGINT", () => {
 const once = process.argv.includes("--once");
 async function tick() {
   try {
-    const result = await processServicing(repository);
+    const result = await observeOperation("blockslips-repayment-worker","worker.repayment.tick",()=>processServicing(repository));
     if (result.repayment.processed)
       logger.info(
         {

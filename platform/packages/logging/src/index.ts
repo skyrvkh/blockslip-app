@@ -1,4 +1,5 @@
 import pino, { type DestinationStream, type Logger, type LoggerOptions } from "pino";
+import { startTelemetry } from "./telemetry.js";
 
 export const privacyRedactionPaths = Object.freeze([
   "authorization",
@@ -28,6 +29,7 @@ export type LoggerContext = Readonly<{
 }>;
 
 export function createLogger(context: LoggerContext, options: LoggerOptions = {}, destination?: DestinationStream): Logger {
+  startTelemetry(context);
   const configuration: LoggerOptions = {
     level: process.env.LOG_LEVEL ?? "info",
     base: context,
@@ -41,3 +43,4 @@ export function createLogger(context: LoggerContext, options: LoggerOptions = {}
   };
   return destination ? pino(configuration, destination) : pino(configuration);
 }
+export * from "./telemetry.js";
