@@ -302,6 +302,14 @@
                           },
                           {
                             "key": {
+                              "symbol": "buyer_payer"
+                            },
+                            "val": {
+                              "address": "CAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAMDR4"
+                            }
+                          },
+                          {
+                            "key": {
                               "symbol": "document_commitment"
                             },
                             "val": {
