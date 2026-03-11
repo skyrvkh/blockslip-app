@@ -19,6 +19,7 @@
     "@blockslips/database": "workspace:*",
     "@blockslips/documents": "workspace:*",
     "@blockslips/logging": "workspace:*",
+    "@blockslips/stellar": "workspace:*",
     "@nestjs/common": "latest",
     "@nestjs/core": "latest",
     "@nestjs/platform-fastify": "latest",

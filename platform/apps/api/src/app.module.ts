@@ -19,11 +19,13 @@ import { ReconciliationController } from "./reconciliation.controller.js";
 import { PortfolioController } from "./portfolio.controller.js";
 import { IntegrationController } from "./integration.controller.js";
 import { PoolController } from "./pool.controller.js";
+import { ChainIntentController } from "./chain-intent.controller.js";
+import { ChainIntentService } from "./chain-intent.service.js";
 
 export function createAppModule(config: RuntimeConfig): Type<unknown> {
   @Module({
-    controllers: [HealthController, PlatformContextController, SessionController, InvoiceController, EvidenceController, SubmissionController, VerificationController, OfferController, FundingController, RepaymentController, ComplianceController, ReconciliationController, PortfolioController, IntegrationController, PoolController],
-    providers: [{ provide: "RuntimeConfig", useValue: config }, DatabaseProvider, ObjectStorageProvider, SandboxAuthGuard, ComplianceProvider],
+    controllers: [HealthController, PlatformContextController, SessionController, InvoiceController, EvidenceController, SubmissionController, VerificationController, OfferController, FundingController, RepaymentController, ComplianceController, ReconciliationController, PortfolioController, IntegrationController, PoolController, ChainIntentController],
+    providers: [{ provide: "RuntimeConfig", useValue: config }, DatabaseProvider, ObjectStorageProvider, SandboxAuthGuard, ComplianceProvider, ChainIntentService],
   })
   class AppModule {}
 

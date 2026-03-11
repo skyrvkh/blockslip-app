@@ -4,6 +4,9 @@ x-app-environment: &app-environment
   NODE_ENV: production
   DELIVERY_PROFILE: sandbox_testnet
   STELLAR_NETWORK: local
+  STELLAR_RPC_URL: http://stellar:8000/rpc
+  STELLAR_NETWORK_PASSPHRASE: "Standalone Network ; February 2017"
+  STELLAR_SIGNED_ENVELOPE_ENCRYPTION_SECRET: sandbox-only-chain-envelope-secret
   DATABASE_URL: postgresql://blockslips:blockslips_local@postgres:5432/blockslips
   REDIS_URL: redis://:blockslips_local@redis:6379/0
   S3_ENDPOINT: http://minio:9000
@@ -33,6 +36,18 @@ x-worker: &worker
   init: true
 
 services:
+  stellar:
+    image: stellar/quickstart:testing
+    command: ["--local", "--enable-stellar-rpc"]
+    ports: ["8000:8000"]
+    volumes: ["stellar-data:/opt/stellar"]
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://localhost:8000/ >/dev/null || wget -qO- http://localhost:8000/ >/dev/null"]
+      interval: 5s
+      timeout: 4s
+      retries: 60
+    networks: [application, integration]
+
   postgres:
     image: postgres:17-alpine@sha256:979c4379dd698aba0b890599a6104e082035f98ef31d9b9291ec22f2b13059ca
     environment:
@@ -155,6 +170,36 @@ services:
     restart: "no"
     networks: [data]
 
+  contracts-build:
+    image: rust:1.86-bookworm
+    working_dir: /workspace/contracts
+    command: ["sh", "-c", "rustup target add wasm32v1-none && cargo build --target wasm32v1-none --release"]
+    volumes: ["../contracts:/workspace/contracts:ro", "contracts-wasm:/workspace/contracts/target"]
+    depends_on:
+      stellar: { condition: service_healthy }
+    profiles: ["chain-e2e"]
+    restart: "no"
+    networks: [application]
+
+  stellar-bootstrap:
+    build:
+      context: ..
+      dockerfile: infra/Dockerfile
+      target: sandbox
+    command: ["pnpm", "--filter", "@blockslips/stellar-bootstrap", "start"]
+    environment:
+      <<: *app-environment
+      STELLAR_HORIZON_URL: http://stellar:8000
+      STELLAR_BOOTSTRAP_STATE_PATH: /var/lib/blockslips-stellar/identities.json
+    volumes: ["contracts-wasm:/workspace/contracts/target:ro", "stellar-bootstrap-state:/var/lib/blockslips-stellar"]
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+      stellar: { condition: service_healthy }
+      contracts-build: { condition: service_completed_successfully }
+    profiles: ["chain-e2e"]
+    restart: "no"
+    networks: [application, data]
+
   api:
     <<: *worker
     command: ["pnpm", "--filter", "@blockslips/api", "start"]
@@ -215,6 +260,13 @@ services:
   export-worker:
     <<: *worker
     command: ["pnpm", "--filter", "@blockslips/export-worker", "start"]
+
+  stellar-indexer:
+    <<: *worker
+    command: ["pnpm", "--filter", "@blockslips/stellar-indexer", "start"]
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+      stellar: { condition: service_healthy }
 
   web:
     <<: *worker
@@ -291,6 +343,9 @@ volumes:
   tempo-data:
   loki-data:
   grafana-data:
+  stellar-data:
+  contracts-wasm:
+  stellar-bootstrap-state:
 
 networks:
   application:

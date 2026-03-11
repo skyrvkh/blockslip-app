@@ -1,0 +1,9 @@
+{
+  "name": "@blockslips/stellar-bootstrap",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": { "build": "tsc -p tsconfig.json", "clean": "node -e \"require('fs').rmSync('dist',{recursive:true,force:true})\"", "start": "node dist/main.js", "test": "vitest run", "typecheck": "tsc -p tsconfig.json --noEmit" },
+  "dependencies": { "@stellar/stellar-sdk": "^14.4.0", "pg": "latest" },
+  "devDependencies": { "@types/node": "catalog:", "@types/pg": "latest", "tsx": "latest", "typescript": "catalog:", "vitest": "catalog:" }
+}

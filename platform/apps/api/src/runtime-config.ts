@@ -10,6 +10,15 @@ export type RuntimeConfig = Readonly<{
   cursorSigningSecret: string;
   complianceProviderUrl: string;
   webhookSinkUrl: string;
+  stellar: {
+    rpcUrl: string;
+    networkPassphrase: string;
+    invoiceFactoryAddress?: string;
+    invoiceWasmHash?: string;
+    platformTreasuryAddress?: string;
+    servicerAddress?: string;
+    signedEnvelopeEncryptionSecret: string;
+  };
   objectStorage: {
     endpoint: string;
     publicEndpoint?: string;
@@ -50,6 +59,15 @@ export function loadRuntimeConfig(environment: NodeJS.ProcessEnv = process.env):
     cursorSigningSecret: environment.CURSOR_SIGNING_SECRET ?? "sandbox-only-cursor-signing-secret",
     complianceProviderUrl: environment.COMPLIANCE_PROVIDER_URL ?? "http://127.0.0.1:4100",
     webhookSinkUrl: environment.SANDBOX_WEBHOOK_SINK_URL ?? "http://127.0.0.1:4300/events",
+    stellar: {
+      rpcUrl: environment.STELLAR_RPC_URL ?? "http://127.0.0.1:8000/rpc",
+      networkPassphrase: environment.STELLAR_NETWORK_PASSPHRASE ?? (network === "testnet" ? "Test SDF Network ; September 2015" : "Standalone Network ; February 2017"),
+      ...(environment.STELLAR_INVOICE_FACTORY_ADDRESS ? { invoiceFactoryAddress: environment.STELLAR_INVOICE_FACTORY_ADDRESS } : {}),
+      ...(environment.STELLAR_INVOICE_WASM_HASH ? { invoiceWasmHash: environment.STELLAR_INVOICE_WASM_HASH } : {}),
+      ...(environment.STELLAR_PLATFORM_TREASURY_ADDRESS ? { platformTreasuryAddress: environment.STELLAR_PLATFORM_TREASURY_ADDRESS } : {}),
+      ...(environment.STELLAR_SERVICER_ADDRESS ? { servicerAddress: environment.STELLAR_SERVICER_ADDRESS } : {}),
+      signedEnvelopeEncryptionSecret: environment.STELLAR_SIGNED_ENVELOPE_ENCRYPTION_SECRET ?? "sandbox-only-chain-envelope-secret",
+    },
     objectStorage: {
       endpoint: environment.S3_ENDPOINT ?? "http://127.0.0.1:59000",
       ...(environment.S3_PUBLIC_ENDPOINT

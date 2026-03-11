@@ -15,3 +15,4 @@ export * from "./reconciliation-repository.js";
 export * from "./portfolio-repository.js";
 export * from "./integration-repository.js";
 export * from "./pool-repository.js";
+export * from "./chain-intent-repository.js";
