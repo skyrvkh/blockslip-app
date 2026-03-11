@@ -49,7 +49,7 @@ describe("fictional compliance operations", () => {
     const base = `/v1/organizations/${sandboxIds.complianceOrganizationId}/compliance`;
     const workspace = await app.inject({ method: "GET", url: `${base}/counterparties`, headers: { authorization: complianceAuth } });
     expect(workspace.statusCode, workspace.body).toBe(200);
-    expect(workspace.json()).toMatchObject({ profile: "sandbox_testnet", summary: { counterparties: 4 } });
+    expect(workspace.json()).toMatchObject({ profile: "sandbox_testnet", summary: { counterparties: 5 } });
     expect(workspace.json().items).toEqual(expect.arrayContaining([expect.objectContaining({ organizationId: sandboxIds.buyerOrganizationId })]));
     const hidden = await app.inject({ method: "GET", url: `${base}/counterparties`, headers: { authorization: `Bearer sandbox:${sandboxIds.sellerUserId}` } });
     expect(hidden.statusCode).toBe(404);
