@@ -14,3 +14,4 @@ export * from "./compliance-repository.js";
 export * from "./reconciliation-repository.js";
 export * from "./portfolio-repository.js";
 export * from "./integration-repository.js";
+export * from "./pool-repository.js";
