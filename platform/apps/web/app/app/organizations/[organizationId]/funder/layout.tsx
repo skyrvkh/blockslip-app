@@ -37,6 +37,7 @@ export default async function FunderLayout({
           </Link>
           <span className="sidebar-label">Active financing appears after offer acceptance</span>
           <Link href={`/app/organizations/${organizationId}/funder/portfolio`}>Portfolio reporting</Link>
+          <Link href={`/app/organizations/${organizationId}/funder/pools`}>Liquidity pools</Link>
           <a aria-disabled="true">Mandates</a>
         </nav>
       </aside>
