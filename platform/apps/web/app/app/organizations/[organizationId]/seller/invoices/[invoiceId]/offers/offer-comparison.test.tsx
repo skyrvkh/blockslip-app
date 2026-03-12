@@ -1,8 +1,9 @@
-import { render } from "@testing-library/react";
+import { fireEvent, render } from "@testing-library/react";
 import axe from "axe-core";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import type { SellerOffersContext } from "@/lib/types";
 import { OfferComparison } from "./offer-comparison";
+vi.mock("@/components/chain-wallet-action",()=>({ChainWalletAction:({title}:{title:string})=><p>{title}</p>}));
 
 const context: SellerOffersContext = {
   profile: "sandbox_testnet",
@@ -14,6 +15,7 @@ const context: SellerOffersContext = {
     amountBaseUnits: "10000000000",
     assetCode: "USDC",
     assetDecimals: 7,
+    executionMode: "deterministic_legacy",
   },
   offers: [
     {
@@ -55,5 +57,12 @@ describe("offer comparison", () => {
       getByRole("button", { name: "Accept selected offer" }),
     ).toBeDisabled();
     expect((await axe.run(container)).violations).toEqual([]);
+  });
+  it("uses wallet acceptance for a Soroban invoice", () => {
+    const soroban = { ...context, invoice: { ...context.invoice, executionMode: "soroban" as const } };
+    const { getByText, getByRole, queryByRole } = render(<OfferComparison organizationId="10000000-0000-4000-8000-000000000001" context={soroban} />);
+    fireEvent.click(getByRole("radio", { name: "Select offer" }));
+    expect(getByText("Accept with your wallet")).toBeInTheDocument();
+    expect(queryByRole("button", { name: "Accept selected offer" })).toBeNull();
   });
 });

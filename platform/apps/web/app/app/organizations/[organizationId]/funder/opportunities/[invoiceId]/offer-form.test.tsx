@@ -20,6 +20,7 @@ const context: OpportunityContext = {
       assetContract: "CAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
     },
     dueDate: "2030-02-01",
+    executionMode: "deterministic_legacy",
     tenorDays: 31,
     route: "/opportunity",
   },

@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useRef, useState } from "react";
+import { ChainWalletAction } from "@/components/chain-wallet-action";
 import type { OpportunityContext } from "@/lib/types";
 
 function format(base: bigint, decimals: number) {
@@ -30,6 +31,7 @@ export function OfferForm({
   const [accepted, setAccepted] = useState(false);
   const [busy, setBusy] = useState(false);
   const [created, setCreated] = useState(false);
+  const [chainOfferId, setChainOfferId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const errorRef = useRef<HTMLDivElement>(null);
   const residual = useMemo(() => {
@@ -85,6 +87,8 @@ export function OfferForm({
         return;
       }
       setCreated(true);
+      if (context.opportunity.executionMode === "soroban")
+        setChainOfferId(result.offer.id);
     } catch {
       setError(
         "The financing service could not be reached. No offer is implied.",
@@ -95,6 +99,25 @@ export function OfferForm({
     }
   }
 
+  if (created && chainOfferId)
+    return (
+      <aside className="panel action-rail">
+        <span className="badge">Real Soroban wallet</span>
+        <h2>Offer terms prepared</h2>
+        <p>
+          The off-chain disclosure and exact terms are recorded. Sign the
+          matching on-chain offer before the seller can review it.
+        </p>
+        <ChainWalletAction
+          organizationId={organizationId}
+          action="make_offer"
+          invoiceId={context.opportunity.invoiceId}
+          offerId={chainOfferId}
+          expectedInvoiceVersion={context.opportunity.invoiceVersion}
+          title="Publish offer with your wallet"
+        />
+      </aside>
+    );
   if (created)
     return (
       <aside className="panel action-rail">

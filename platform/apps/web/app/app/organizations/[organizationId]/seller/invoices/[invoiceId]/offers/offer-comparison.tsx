@@ -1,6 +1,7 @@
 "use client";
 
 import { useRef, useState } from "react";
+import { ChainWalletAction } from "@/components/chain-wallet-action";
 import type { FinancingOffer, SellerOffersContext } from "@/lib/types";
 
 function format(base: string, decimals: number) {
@@ -28,6 +29,7 @@ export function OfferComparison({
   const active = context.offers.filter(
     (offer) => offer.state === "active" || offer.state === "accepted",
   );
+  const isSoroban = context.invoice.executionMode === "soroban";
 
   async function accept() {
     if (!selected) return;
@@ -189,6 +191,39 @@ export function OfferComparison({
               </strong>
             </div>
             <a className="button" href={`/app/organizations/${selected.funderOrganizationId}/funder/funding/${context.invoice.id}`}>Continue to funding authorization</a>
+          </>
+        ) : selected && isSoroban ? (
+          <>
+            <p>
+              Accept the selected terms, then sign the exact on-chain
+              acceptance with your browser wallet.
+            </p>
+            <label className="check-row">
+              <input
+                type="checkbox"
+                checked={acceptedDisclosure}
+                onChange={(event) =>
+                  setAcceptedDisclosure(event.target.checked)
+                }
+              />
+              <span>
+                I accept the selected terms and acknowledge: {" "}
+                {context.disclosure.text}
+              </span>
+            </label>
+            <ChainWalletAction
+              organizationId={organizationId}
+              action="accept_offer"
+              invoiceId={context.invoice.id}
+              offerId={selected.id}
+              expectedInvoiceVersion={context.invoice.version}
+              title="Accept with your wallet"
+              disabledReason={acceptedDisclosure ? undefined : "Acknowledge the fictional Testnet terms before preparing the acceptance."}
+            />
+            <p className="muted">
+              The deterministic acceptance endpoint is disabled for this
+              Soroban invoice.
+            </p>
           </>
         ) : (
           <>
