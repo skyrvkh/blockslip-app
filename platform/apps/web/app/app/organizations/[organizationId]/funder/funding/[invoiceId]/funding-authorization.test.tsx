@@ -4,6 +4,7 @@ import { describe, expect, it, vi } from "vitest";
 import type { FundingContext } from "@/lib/types";
 import { FundingAuthorization } from "./funding-authorization";
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
+vi.mock("@/components/chain-wallet-action", () => ({ ChainWalletAction: () => null }));
 const context: FundingContext = {
   profile: "sandbox_testnet",
   adapter: "deterministic_sandbox_ledger",

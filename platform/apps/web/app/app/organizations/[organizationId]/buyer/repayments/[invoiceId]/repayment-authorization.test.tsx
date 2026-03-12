@@ -5,6 +5,7 @@ import type { RepaymentContext } from "@/lib/types";
 import { RepaymentAuthorization } from "./repayment-authorization";
 
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
+vi.mock("@/components/chain-wallet-action", () => ({ ChainWalletAction: () => null }));
 
 const context: RepaymentContext = {
   profile: "sandbox_testnet",
