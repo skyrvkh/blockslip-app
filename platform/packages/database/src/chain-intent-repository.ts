@@ -47,15 +47,29 @@ export class ChainIntentRepository {
   }
 
   public async ensureSorobanInvoiceContract(input: Readonly<{ organizationId: string; invoiceId: string; network: "local" | "testnet"; wasmHash: Buffer; termsCommitment: Buffer; factoryContractAddress: string; deploymentSalt: Buffer; contractVersion: string }>): Promise<Readonly<{ id: string; contractAddress: string | null; state: string }>> {
-    const existing = await this.pool.query<{id:string;contract_address:string|null;state:string}>("SELECT id,contract_address,state FROM stellar.invoice_contracts WHERE invoice_id=$1", [input.invoiceId]);
-    if (existing.rowCount) { const row=existing.rows[0]!; return {id:row.id,contractAddress:row.contract_address,state:row.state}; }
-    const id=randomUUID();
-    const created=await this.pool.query<{id:string;contract_address:string|null;state:string}>(
-      `INSERT INTO stellar.invoice_contracts(id,organization_id,invoice_id,network,wasm_hash,terms_commitment,state,execution_mode,factory_contract_address,deployment_salt,contract_version)
-       VALUES($1,$2,$3,$4,$5,$6,'planned','soroban',$7,$8,$9) RETURNING id,contract_address,state`,
-      [id,input.organizationId,input.invoiceId,input.network,input.wasmHash,input.termsCommitment,input.factoryContractAddress,input.deploymentSalt,input.contractVersion],
-    );
-    const row=created.rows[0]!; return {id:row.id,contractAddress:row.contract_address,state:row.state};
+    const client=await this.pool.connect();
+    try {
+      await client.query("BEGIN");
+      const invoice=await client.query<{execution_mode:"deterministic_legacy"|"soroban";state:string}>("SELECT execution_mode,state FROM invoice.invoices WHERE id=$1 AND organization_id=$2 FOR UPDATE",[input.invoiceId,input.organizationId]);
+      const current=invoice.rows[0];
+      if(!current||current.state!=="ready_to_submit")throw new ChainIntentError("STATE_CONFLICT");
+      const existing=await client.query<{id:string;contract_address:string|null;state:string;execution_mode:"deterministic_legacy"|"soroban"}>("SELECT id,contract_address,state,execution_mode FROM stellar.invoice_contracts WHERE invoice_id=$1 FOR UPDATE",[input.invoiceId]);
+      if(existing.rowCount){
+        const row=existing.rows[0]!;
+        if(row.execution_mode!=="soroban")throw new ChainIntentError("STATE_CONFLICT");
+        await client.query("COMMIT");
+        return {id:row.id,contractAddress:row.contract_address,state:row.state};
+      }
+      await client.query("UPDATE invoice.invoices SET execution_mode='soroban',updated_at=clock_timestamp() WHERE id=$1",[input.invoiceId]);
+      const id=randomUUID();
+      const created=await client.query<{id:string;contract_address:string|null;state:string}>(
+        `INSERT INTO stellar.invoice_contracts(id,organization_id,invoice_id,network,wasm_hash,terms_commitment,state,execution_mode,factory_contract_address,deployment_salt,contract_version)
+         VALUES($1,$2,$3,$4,$5,$6,'planned','soroban',$7,$8,$9) RETURNING id,contract_address,state`,
+        [id,input.organizationId,input.invoiceId,input.network,input.wasmHash,input.termsCommitment,input.factoryContractAddress,input.deploymentSalt,input.contractVersion],
+      );
+      await client.query("COMMIT");
+      const row=created.rows[0]!; return {id:row.id,contractAddress:row.contract_address,state:row.state};
+    } catch(error) { await client.query("ROLLBACK"); throw error; } finally { client.release(); }
   }
 
   public async invoiceContract(invoiceId: string): Promise<Readonly<{ id: string; contractAddress: string | null; state: string; executionMode: "deterministic_legacy" | "soroban" }> | null> {

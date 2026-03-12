@@ -79,7 +79,7 @@ export class SubmissionController {
     } catch (error) {
       if (!(error instanceof SubmissionError)) throw error;
       if (error.code === "INVOICE_NOT_FOUND") throw new NotFoundException({ code:error.code });
-      if (["INVOICE_VERSION_CONFLICT","INVOICE_STATE_CONFLICT","EVIDENCE_VERSION_CONFLICT","IDEMPOTENCY_KEY_REUSE","IDEMPOTENCY_IN_PROGRESS"].includes(error.code)) throw new ConflictException({ code:error.code });
+      if (["INVOICE_VERSION_CONFLICT","INVOICE_STATE_CONFLICT","EVIDENCE_VERSION_CONFLICT","IDEMPOTENCY_KEY_REUSE","IDEMPOTENCY_IN_PROGRESS","CHAIN_EXECUTION_REQUIRED"].includes(error.code)) throw new ConflictException({ code:error.code });
       if (error.code === "ATTESTATION_REQUIRED") throw new UnprocessableEntityException({ code:error.code });
       if (error.code === "SUBMISSION_BLOCKED") throw new UnprocessableEntityException({ code:error.code, blockers:error.blockers });
       throw error;

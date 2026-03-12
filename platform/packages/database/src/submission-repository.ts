@@ -49,6 +49,7 @@ export type SubmissionErrorCode =
   | "EVIDENCE_VERSION_CONFLICT"
   | "SUBMISSION_BLOCKED"
   | "ATTESTATION_REQUIRED"
+  | "CHAIN_EXECUTION_REQUIRED"
   | "IDEMPOTENCY_KEY_REUSE"
   | "IDEMPOTENCY_IN_PROGRESS";
 
@@ -61,7 +62,7 @@ type ContextRow = {
   invoice_amount: string; asset_decimals: number; asset_code: string; asset_contract: string; updated_at: Date;
   buyer_id: string; display_label: string; evidence_set_id: string | null; evidence_version: number | null;
   evidence_status: string | null; organization_status: string; asset_enabled: boolean | null;
-  minimum_base_units: string | null; maximum_base_units: string | null; policy_version: string | null; wallet_active: boolean;
+  minimum_base_units: string | null; maximum_base_units: string | null; policy_version: string | null; wallet_active: boolean; execution_mode: "deterministic_legacy" | "soroban";
 };
 
 export class SubmissionRepository {
@@ -72,7 +73,7 @@ export class SubmissionRepository {
       i.due_at::date::text AS due_date,i.invoice_amount::text,i.asset_decimals,i.asset_code,i.asset_contract,i.updated_at,
       i.buyer_id,b.display_label,es.id AS evidence_set_id,es.version AS evidence_version,es.status AS evidence_status,
       o.status AS organization_status,ap.enabled AS asset_enabled,ap.minimum_base_units::text,ap.maximum_base_units::text,
-      ap.policy_version,EXISTS(SELECT 1 FROM platform.wallet_bindings wb WHERE wb.organization_id=i.organization_id AND wb.network='testnet' AND wb.status='active') AS wallet_active
+      ap.policy_version,EXISTS(SELECT 1 FROM platform.wallet_bindings wb WHERE wb.organization_id=i.organization_id AND wb.network='testnet' AND wb.status='active') AS wallet_active,i.execution_mode
       FROM invoice.invoices i
       JOIN platform.organizations o ON o.id=i.organization_id
       JOIN platform.buyers b ON b.organization_id=i.organization_id AND b.id=i.buyer_id
@@ -128,7 +129,7 @@ export class SubmissionRepository {
         i.due_at::date::text AS due_date,i.invoice_amount::text,i.asset_decimals,i.asset_code,i.asset_contract,i.updated_at,
         i.buyer_id,b.display_label,es.id AS evidence_set_id,es.version AS evidence_version,es.status AS evidence_status,
         o.status AS organization_status,ap.enabled AS asset_enabled,ap.minimum_base_units::text,ap.maximum_base_units::text,
-        ap.policy_version,EXISTS(SELECT 1 FROM platform.wallet_bindings wb WHERE wb.organization_id=i.organization_id AND wb.network='testnet' AND wb.status='active') AS wallet_active
+        ap.policy_version,EXISTS(SELECT 1 FROM platform.wallet_bindings wb WHERE wb.organization_id=i.organization_id AND wb.network='testnet' AND wb.status='active') AS wallet_active,i.execution_mode
         FROM invoice.invoices i JOIN platform.organizations o ON o.id=i.organization_id
         JOIN platform.buyers b ON b.organization_id=i.organization_id AND b.id=i.buyer_id
         LEFT JOIN evidence.evidence_sets es ON es.id=i.selected_evidence_set_id
@@ -137,6 +138,7 @@ export class SubmissionRepository {
       const row = locked.rows[0];
       if (!row) throw new SubmissionError("INVOICE_NOT_FOUND");
       if (row.version !== input.expectedVersion || input.ifMatch !== this.etag(row.version, row.evidence_version ?? 0, row.policy_version ?? "none")) throw new SubmissionError("INVOICE_VERSION_CONFLICT");
+      if (row.execution_mode === "soroban") throw new SubmissionError("CHAIN_EXECUTION_REQUIRED");
       if (row.state !== "ready_to_submit") throw new SubmissionError("INVOICE_STATE_CONFLICT");
       if (row.evidence_set_id !== input.evidenceVersionId || row.evidence_status !== "ready") throw new SubmissionError("EVIDENCE_VERSION_CONFLICT");
       if (!input.attestationAccepted || input.legalTextVersion !== sandboxSellerAttestation.version || input.legalTextCommitment !== sandboxSellerAttestationCommitment) throw new SubmissionError("ATTESTATION_REQUIRED");
