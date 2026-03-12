@@ -92,20 +92,20 @@ export class ChainIntentService {
   private async deployment():Promise<DeploymentRow|null>{const result=await this.pool.query<DeploymentRow>("SELECT factory_contract_address,invoice_wasm_hash,platform_treasury_address,servicer_address FROM stellar.network_deployments WHERE network=$1",[this.config.network]);return result.rows[0]??null;}
 
   private async actionInvocation(input: Readonly<{organizationId:string;action:ChainIntentAction;invoiceId:string;offerId?:string;commitment?:string;requestedAmount?:string}>, invoice:InvoiceRow, wallet:WalletRow, treasury:string, servicer:string, factory:string, contractAddress?:string): Promise<Readonly<{ invocation:SorobanInvocation; canonicalInput:object }>> {
-    const needCommitment=()=>{if(!input.commitment||!/^[a-f0-9]{64}$/i.test(input.commitment))throw new ChainWorkflowError("COMMITMENT_REQUIRED");return input.commitment.toLowerCase();};
+    const needCommitment=(purpose:string)=>{if(input.commitment){if(!/^[a-f0-9]{64}$/i.test(input.commitment))throw new ChainWorkflowError("COMMITMENT_REQUIRED");return input.commitment.toLowerCase();}return hashText(`blockslips:${purpose}:v1:${invoice.id}`);};
     const invoiceCommitment=hashText(`blockslips:invoice-id:v1:${invoice.id}`);
     if(input.action==="create_and_submit") {
       if(invoice.organization_id!==input.organizationId||invoice.state!=="ready_to_submit") throw new ChainWorkflowError("STATE_CONFLICT");
       if(!invoice.buyer_payer_address||!invoice.verifier_address) throw new ChainWorkflowError("WALLET_NOT_READY");
       const terms={invoiceId:invoiceCommitment,seller:invoice.seller_address,verifier:invoice.verifier_address,servicer,platformTreasury:treasury,buyerPayer:invoice.buyer_payer_address,asset:invoice.sac_contract_address!,buyerCommitment:invoice.buyer_hash.toString("hex"),documentCommitment:invoice.document_hash.toString("hex"),metadataCommitment:invoice.metadata_hash.toString("hex"),invoiceAmount:invoice.invoice_amount,dueTimestamp:Math.floor(invoice.due_at.getTime()/1000).toString(),termsVersion:1};
-      const commitment=needCommitment();
+      const commitment=needCommitment("seller-attestation");
       return {invocation:{sourceAddress:wallet.public_address,contractAddress:factory,method:"create_and_submit",arguments:[{kind:"invoice_terms",value:terms},{kind:"bytes32",value:commitment}]},canonicalInput:{action:input.action,invoiceId:invoice.id,terms,commitment}};
     }
     if(invoice.organization_id===input.organizationId&&input.action==="verify") throw new ChainWorkflowError("STATE_CONFLICT");
     if(!contractAddress) throw new ChainWorkflowError("CHAIN_OPERATION_UNAVAILABLE");
     if(input.action==="verify"||input.action==="reject") {
       if(invoice.state!=="submitted") throw new ChainWorkflowError("STATE_CONFLICT");
-      const commitment=needCommitment(); const method=input.action;
+      const commitment=needCommitment(input.action==="verify"?"verification-approval":"verification-rejection"); const method=input.action;
       return {invocation:{sourceAddress:wallet.public_address,contractAddress,method,arguments:[{kind:"bytes32",value:commitment}]},canonicalInput:{action:input.action,invoiceId:invoice.id,commitment}};
     }
     if(input.action==="make_offer") {

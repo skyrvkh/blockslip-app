@@ -39,6 +39,7 @@ export type VerificationReviewContext = Readonly<{
     };
     issueDate: string;
     dueDate: string;
+    executionMode: "deterministic_legacy" | "soroban";
   };
   evidence: {
     versionId: string;
@@ -65,6 +66,7 @@ export type VerificationErrorCode =
   | "REVIEW_STATE_CONFLICT"
   | "ASSIGNMENT_CONFLICT"
   | "INVOICE_STATE_CONFLICT"
+  | "CHAIN_EXECUTION_REQUIRED"
   | "IDEMPOTENCY_KEY_REUSE"
   | "IDEMPOTENCY_IN_PROGRESS";
 export class VerificationError extends Error {
@@ -95,6 +97,7 @@ type ReviewRow = {
   evidence_set_id: string;
   evidence_version: number;
   evidence_status: string;
+  execution_mode: "deterministic_legacy" | "soroban";
 };
 
 export class VerificationRepository {
@@ -181,6 +184,7 @@ export class VerificationRepository {
         },
         issueDate: row.issue_date,
         dueDate: row.due_date,
+        executionMode: row.execution_mode,
       },
       evidence: {
         versionId: row.evidence_set_id,
@@ -252,6 +256,8 @@ export class VerificationRepository {
         throw new VerificationError("ASSIGNMENT_CONFLICT");
       if (row.invoice_state !== "submitted")
         throw new VerificationError("INVOICE_STATE_CONFLICT");
+      if (row.execution_mode === "soroban")
+        throw new VerificationError("CHAIN_EXECUTION_REQUIRED");
       const reviewState =
         input.decision === "approve" ? "approved" : "rejected";
       const invoiceState =
@@ -410,7 +416,7 @@ export class VerificationRepository {
     return { ...row.response_body, replayed: true };
   }
   private baseSelect(): string {
-    return `SELECT r.id review_id,r.invoice_id,r.seller_organization_id,r.state review_state,r.version review_version,r.submitted_at,r.assigned_verifier_user_id,r.assigned_verifier_organization_id,i.invoice_number,i.state invoice_state,i.version invoice_version,i.invoice_amount::text,i.asset_code,i.asset_decimals,i.issue_date::text,i.due_at::date::text due_date,seller.display_name seller_label,buyer.display_label buyer_label,r.evidence_set_id,es.version evidence_version,es.status evidence_status FROM verification.reviews r JOIN invoice.invoices i ON i.id=r.invoice_id JOIN platform.organizations seller ON seller.id=r.seller_organization_id JOIN platform.buyers buyer ON buyer.organization_id=i.organization_id AND buyer.id=i.buyer_id JOIN evidence.evidence_sets es ON es.id=r.evidence_set_id JOIN compliance.qualifications qualification ON qualification.subject_organization_id=$1 AND qualification.qualification='verifier' AND qualification.state='active' AND qualification.effective_at<=clock_timestamp() AND qualification.expires_at>clock_timestamp()`;
+    return `SELECT r.id review_id,r.invoice_id,r.seller_organization_id,r.state review_state,r.version review_version,r.submitted_at,r.assigned_verifier_user_id,r.assigned_verifier_organization_id,i.invoice_number,i.state invoice_state,i.version invoice_version,i.invoice_amount::text,i.asset_code,i.asset_decimals,i.issue_date::text,i.due_at::date::text due_date,i.execution_mode,seller.display_name seller_label,buyer.display_label buyer_label,r.evidence_set_id,es.version evidence_version,es.status evidence_status FROM verification.reviews r JOIN invoice.invoices i ON i.id=r.invoice_id JOIN platform.organizations seller ON seller.id=r.seller_organization_id JOIN platform.buyers buyer ON buyer.organization_id=i.organization_id AND buyer.id=i.buyer_id JOIN evidence.evidence_sets es ON es.id=r.evidence_set_id JOIN compliance.qualifications qualification ON qualification.subject_organization_id=$1 AND qualification.qualification='verifier' AND qualification.state='active' AND qualification.effective_at<=clock_timestamp() AND qualification.expires_at>clock_timestamp()`;
   }
   private queueItem(
     row: ReviewRow,
