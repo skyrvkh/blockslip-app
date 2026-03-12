@@ -28,6 +28,7 @@ export type OpportunityItem = Readonly<{
     assetContract: string;
   };
   dueDate: string;
+  executionMode: "deterministic_legacy" | "soroban";
   tenorDays: number;
   route: string;
 }>;
@@ -57,6 +58,7 @@ export type OfferErrorCode =
   | "OFFER_NOT_FOUND"
   | "VERSION_CONFLICT"
   | "INVOICE_STATE_CONFLICT"
+  | "CHAIN_EXECUTION_REQUIRED"
   | "OFFER_STATE_CONFLICT"
   | "OFFER_EXPIRED"
   | "TERMS_INVALID"
@@ -88,6 +90,7 @@ type OpportunityRow = {
   maximum_single_advance: string;
   maximum_total_exposure: string;
   maximum_tenor_days: number;
+  execution_mode: "deterministic_legacy" | "soroban";
 };
 type OfferRow = {
   id: string;
@@ -114,7 +117,7 @@ export class OfferRepository {
     observedAt: string;
   }> {
     const result = await this.pool.query<OpportunityRow>(
-      `${this.opportunitySelect()} WHERE i.organization_id<>$1 AND i.state IN('verified','offer_made') AND i.due_at>clock_timestamp() AND (i.due_at::date-i.issue_date)<=mandate.maximum_tenor_days AND NOT EXISTS(SELECT 1 FROM finance.financing_offers existing WHERE existing.invoice_id=i.id AND existing.funder_organization_id=$1 AND existing.state IN('active','accepted')) ORDER BY i.updated_at DESC,i.id DESC LIMIT 100`,
+      `${this.opportunitySelect()} WHERE i.organization_id<>$1 AND i.state IN('verified','offer_made') AND (i.execution_mode='deterministic_legacy' OR i.state='verified') AND i.due_at>clock_timestamp() AND (i.due_at::date-i.issue_date)<=mandate.maximum_tenor_days AND NOT EXISTS(SELECT 1 FROM finance.financing_offers existing WHERE existing.invoice_id=i.id AND existing.funder_organization_id=$1 AND existing.state IN('active','accepted')) ORDER BY i.updated_at DESC,i.id DESC LIMIT 100`,
       [funderOrganizationId],
     );
     const exposure = await this.exposure(funderOrganizationId);
@@ -144,7 +147,7 @@ export class OfferRepository {
     disclosure: typeof sandboxFinancingDisclosure & { commitment: string };
   } | null> {
     const result = await this.pool.query<OpportunityRow>(
-      `${this.opportunitySelect()} WHERE i.id=$2 AND i.organization_id<>$1 AND i.state IN('verified','offer_made') AND i.due_at>clock_timestamp() AND (i.due_at::date-i.issue_date)<=mandate.maximum_tenor_days`,
+      `${this.opportunitySelect()} WHERE i.id=$2 AND i.organization_id<>$1 AND i.state IN('verified','offer_made') AND (i.execution_mode='deterministic_legacy' OR i.state='verified') AND i.due_at>clock_timestamp() AND (i.due_at::date-i.issue_date)<=mandate.maximum_tenor_days`,
       [funderOrganizationId, invoiceId],
     );
     const row = result.rows[0];
@@ -209,8 +212,9 @@ export class OfferRepository {
         asset_decimals: number;
         issue_date: Date;
         due_at: Date;
+        execution_mode: "deterministic_legacy" | "soroban";
       }>(
-        "SELECT id,organization_id,state,version,invoice_amount::text,asset_code,asset_contract,asset_decimals,issue_date,due_at FROM invoice.invoices WHERE id=$1 AND organization_id<>$2 FOR UPDATE",
+        "SELECT id,organization_id,state,version,invoice_amount::text,asset_code,asset_contract,asset_decimals,issue_date,due_at,execution_mode FROM invoice.invoices WHERE id=$1 AND organization_id<>$2 FOR UPDATE",
         [input.invoiceId, input.funderOrganizationId],
       );
       const row = invoice.rows[0];
@@ -301,7 +305,7 @@ export class OfferRepository {
           now,
         ],
       );
-      const updated = await client.query<{ version: number }>(
+      const updated = row.execution_mode === "soroban" ? null : await client.query<{ version: number }>(
         "UPDATE invoice.invoices SET state='offer_made',version=version+1,updated_at=$2 WHERE id=$1 RETURNING version",
         [input.invoiceId, now],
       );
@@ -309,8 +313,8 @@ export class OfferRepository {
         organizationId: input.funderOrganizationId,
         actorUserId: input.actorUserId,
         aggregateId: offerId,
-        eventType: "finance.offer.created",
-        outboxType: "finance.offer.created.v1",
+        eventType: row.execution_mode === "soroban" ? "finance.offer.chain_prepared" : "finance.offer.created",
+        outboxType: row.execution_mode === "soroban" ? "finance.offer.chain-prepared.v1" : "finance.offer.created.v1",
         detail: { invoiceId: input.invoiceId, version: 1 },
         payload: {
           offerId,
@@ -328,8 +332,8 @@ export class OfferRepository {
         },
         invoice: {
           id: input.invoiceId,
-          state: "offer_made",
-          version: updated.rows[0]!.version,
+          state: row.execution_mode === "soroban" ? row.state : "offer_made",
+          version: row.execution_mode === "soroban" ? row.version : updated!.rows[0]!.version,
         },
       });
       await client.query(
@@ -367,6 +371,7 @@ export class OfferRepository {
       amountBaseUnits: string;
       assetCode: string;
       assetDecimals: number;
+      executionMode: "deterministic_legacy" | "soroban";
     };
     offers: OfferView[];
     disclosure: typeof sandboxFinancingDisclosure & { commitment: string };
@@ -379,8 +384,9 @@ export class OfferRepository {
       invoice_amount: string;
       asset_code: string;
       asset_decimals: number;
+      execution_mode: "deterministic_legacy" | "soroban";
     }>(
-      "SELECT id,invoice_number,state,version,invoice_amount::text,asset_code,asset_decimals FROM invoice.invoices WHERE organization_id=$1 AND id=$2",
+      "SELECT id,invoice_number,state,version,invoice_amount::text,asset_code,asset_decimals,execution_mode FROM invoice.invoices WHERE organization_id=$1 AND id=$2",
       [sellerOrganizationId, invoiceId],
     );
     const row = invoice.rows[0];
@@ -398,6 +404,7 @@ export class OfferRepository {
         amountBaseUnits: row.invoice_amount,
         assetCode: row.asset_code,
         assetDecimals: row.asset_decimals,
+        executionMode: row.execution_mode,
       },
       offers: offers.rows.map((row) => this.mapOffer(row)),
       disclosure: {
@@ -435,14 +442,16 @@ export class OfferRepository {
         await client.query("COMMIT");
         return replay;
       }
-      const invoice = await client.query<{ state: string; version: number }>(
-        "SELECT state,version FROM invoice.invoices WHERE organization_id=$1 AND id=$2 FOR UPDATE",
+      const invoice = await client.query<{ state: string; version: number; execution_mode: "deterministic_legacy" | "soroban" }>(
+        "SELECT state,version,execution_mode FROM invoice.invoices WHERE organization_id=$1 AND id=$2 FOR UPDATE",
         [input.sellerOrganizationId, input.invoiceId],
       );
       const inv = invoice.rows[0];
       if (!inv) throw new OfferError("INVOICE_NOT_FOUND");
       if (inv.version !== input.expectedInvoiceVersion)
         throw new OfferError("VERSION_CONFLICT");
+      if (inv.execution_mode === "soroban")
+        throw new OfferError("CHAIN_EXECUTION_REQUIRED");
       if (inv.state !== "offer_made")
         throw new OfferError("INVOICE_STATE_CONFLICT");
       const offer = await client.query<OfferRow>(
@@ -732,7 +741,7 @@ export class OfferRepository {
     };
   }
   private opportunitySelect() {
-    return `SELECT i.id invoice_id,i.invoice_number,i.version invoice_version,i.organization_id seller_organization_id,seller.display_name seller_label,buyer.display_label buyer_label,i.invoice_amount::text,i.asset_code,i.asset_contract,i.asset_decimals,i.issue_date::text,i.due_at::date::text due_date,mandate.maximum_single_advance::text,mandate.maximum_total_exposure::text,mandate.maximum_tenor_days FROM invoice.invoices i JOIN platform.organizations seller ON seller.id=i.organization_id JOIN platform.buyers buyer ON buyer.organization_id=i.organization_id AND buyer.id=i.buyer_id JOIN finance.funder_mandates mandate ON mandate.funder_organization_id=$1 AND mandate.asset_contract=i.asset_contract AND mandate.status='active' JOIN platform.wallet_bindings wallet ON wallet.organization_id=$1 AND wallet.network='testnet' AND wallet.status='active' JOIN compliance.qualifications qualification ON qualification.subject_organization_id=$1 AND qualification.qualification='funder' AND qualification.state='active' AND qualification.effective_at<=clock_timestamp() AND qualification.expires_at>clock_timestamp()`;
+    return `SELECT i.id invoice_id,i.invoice_number,i.version invoice_version,i.organization_id seller_organization_id,seller.display_name seller_label,buyer.display_label buyer_label,i.invoice_amount::text,i.asset_code,i.asset_contract,i.asset_decimals,i.issue_date::text,i.due_at::date::text due_date,i.execution_mode,mandate.maximum_single_advance::text,mandate.maximum_total_exposure::text,mandate.maximum_tenor_days FROM invoice.invoices i JOIN platform.organizations seller ON seller.id=i.organization_id JOIN platform.buyers buyer ON buyer.organization_id=i.organization_id AND buyer.id=i.buyer_id JOIN finance.funder_mandates mandate ON mandate.funder_organization_id=$1 AND mandate.asset_contract=i.asset_contract AND mandate.status='active' JOIN platform.wallet_bindings wallet ON wallet.organization_id=$1 AND wallet.network='testnet' AND wallet.status='active' JOIN compliance.qualifications qualification ON qualification.subject_organization_id=$1 AND qualification.qualification='funder' AND qualification.state='active' AND qualification.effective_at<=clock_timestamp() AND qualification.expires_at>clock_timestamp()`;
   }
   private offerSelect() {
     return `SELECT o.id,o.organization_id,o.invoice_id,o.funder_organization_id,funder.display_name funder_label,o.advance_amount::text,o.funder_repayment_amount::text,o.platform_fee_amount::text,o.seller_residual_amount::text,o.expires_at,o.state,o.version,o.created_at,o.terms_commitment FROM finance.financing_offers o JOIN platform.organizations funder ON funder.id=o.funder_organization_id`;
@@ -760,6 +769,7 @@ export class OfferRepository {
         assetContract: row.asset_contract,
       },
       dueDate: row.due_date,
+      executionMode: row.execution_mode,
       tenorDays: tenor,
       route: `/app/organizations/${funderOrganizationId}/funder/opportunities/${row.invoice_id}`,
     };

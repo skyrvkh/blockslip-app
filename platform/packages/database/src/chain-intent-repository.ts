@@ -9,7 +9,7 @@ export class ChainIntentError extends Error {
 
 type StoredIntent = {
   id: string; organization_id: string; actor_user_id: string; actor_wallet_binding_id: string; invoice_id: string;
-  invoice_contract_id: string | null; action: ChainIntentAction; network: "local" | "testnet"; contract_address: string;
+  invoice_contract_id: string | null; offer_id: string | null; action: ChainIntentAction; network: "local" | "testnet"; contract_address: string;
   input_commitment: Buffer; unsigned_envelope_hash: Buffer; unsigned_xdr: string; simulation_ledger: string; valid_until_ledger: string;
   state: ChainIntentState; idempotency_key: string; transaction_hash: string | null; failure_code: string | null; attempts: number;
   signed_at: Date | null; submitted_at: Date | null; confirmed_at: Date | null; indexed_at: Date | null; expires_at: Date; created_at: Date; updated_at: Date;
@@ -21,7 +21,7 @@ export class ChainIntentRepository {
   public constructor(private readonly pool: Pool) {}
 
   public async create(input: Readonly<{
-    organizationId: string; actorUserId: string; actorWalletBindingId: string; invoiceId: string; invoiceContractId?: string;
+    organizationId: string; actorUserId: string; actorWalletBindingId: string; invoiceId: string; invoiceContractId?: string; offerId?: string;
     action: ChainIntentAction; network: "local" | "testnet"; contractAddress: string; inputCommitment: Buffer; envelopeHash: Buffer; unsignedXdr: string;
     simulationLedger: number; validUntilLedger: number; expiresAt: Date; idempotencyKey: string;
   }>): Promise<{ replayed: boolean; intent: ChainIntentView }> {
@@ -37,9 +37,9 @@ export class ChainIntentRepository {
       }
       const id = randomUUID();
       const inserted = await client.query<StoredIntent>(
-        `INSERT INTO stellar.chain_intents(id,organization_id,actor_user_id,actor_wallet_binding_id,invoice_id,invoice_contract_id,action,network,contract_address,input_commitment,unsigned_envelope_hash,unsigned_xdr,simulation_ledger,valid_until_ledger,state,idempotency_key,expires_at)
-         VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,'prepared',$15,$16) RETURNING *`,
-        [id,input.organizationId,input.actorUserId,input.actorWalletBindingId,input.invoiceId,input.invoiceContractId??null,input.action,input.network,input.contractAddress,input.inputCommitment,input.envelopeHash,input.unsignedXdr,input.simulationLedger,input.validUntilLedger,input.idempotencyKey,input.expiresAt],
+        `INSERT INTO stellar.chain_intents(id,organization_id,actor_user_id,actor_wallet_binding_id,invoice_id,invoice_contract_id,offer_id,action,network,contract_address,input_commitment,unsigned_envelope_hash,unsigned_xdr,simulation_ledger,valid_until_ledger,state,idempotency_key,expires_at)
+         VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,'prepared',$16,$17) RETURNING *`,
+        [id,input.organizationId,input.actorUserId,input.actorWalletBindingId,input.invoiceId,input.invoiceContractId??null,input.offerId??null,input.action,input.network,input.contractAddress,input.inputCommitment,input.envelopeHash,input.unsignedXdr,input.simulationLedger,input.validUntilLedger,input.idempotencyKey,input.expiresAt],
       );
       await client.query("COMMIT");
       return { replayed: false, intent: ChainIntentRepository.toView(inserted.rows[0]!) };
@@ -138,6 +138,6 @@ export class ChainIntentRepository {
   }
 
   public static toView(row: StoredIntent) {
-    return {id:row.id,invoiceId:row.invoice_id,invoiceContractId:row.invoice_contract_id,action:row.action,network:row.network,contractAddress:row.contract_address,state:row.state,envelopeHash:row.unsigned_envelope_hash.toString("hex"),unsignedXdr:row.unsigned_xdr,simulationLedger:row.simulation_ledger,validUntilLedger:row.valid_until_ledger,transactionHash:row.transaction_hash,failureCode:row.failure_code,attempts:row.attempts,expiresAt:row.expires_at.toISOString(),signedAt:row.signed_at?.toISOString()??null,submittedAt:row.submitted_at?.toISOString()??null,confirmedAt:row.confirmed_at?.toISOString()??null,indexedAt:row.indexed_at?.toISOString()??null,updatedAt:row.updated_at.toISOString()};
+    return {id:row.id,invoiceId:row.invoice_id,invoiceContractId:row.invoice_contract_id,offerId:row.offer_id,action:row.action,network:row.network,contractAddress:row.contract_address,state:row.state,envelopeHash:row.unsigned_envelope_hash.toString("hex"),unsignedXdr:row.unsigned_xdr,simulationLedger:row.simulation_ledger,validUntilLedger:row.valid_until_ledger,transactionHash:row.transaction_hash,failureCode:row.failure_code,attempts:row.attempts,expiresAt:row.expires_at.toISOString(),signedAt:row.signed_at?.toISOString()??null,submittedAt:row.submitted_at?.toISOString()??null,confirmedAt:row.confirmed_at?.toISOString()??null,indexedAt:row.indexed_at?.toISOString()??null,updatedAt:row.updated_at.toISOString()};
   }
 }
