@@ -51,7 +51,7 @@ export class ChainIntentService {
     const termsCommitment=createHash("sha256").update(JSON.stringify(action.canonicalInput)).digest();
     const invoiceContractId=await this.resolveInvoiceContract(input,invoice,termsCommitment,factory,wasm);
     const persisted=await this.intents.create({
-      organizationId:input.organizationId,actorUserId:input.actorUserId,actorWalletBindingId:wallet.id,invoiceId:input.invoiceId,...(invoiceContractId?{invoiceContractId}:{}),
+      organizationId:input.organizationId,actorUserId:input.actorUserId,actorWalletBindingId:wallet.id,invoiceId:input.invoiceId,...(invoiceContractId?{invoiceContractId}:{}),...(input.offerId?{offerId:input.offerId}:{}),
       action:input.action,network:this.config.network,contractAddress:action.invocation.contractAddress,inputCommitment:termsCommitment,envelopeHash:Buffer.from(prepared.envelopeHash,"hex"),unsignedXdr:prepared.unsignedXdr,
       simulationLedger:prepared.simulationLedger,validUntilLedger:prepared.validUntilLedger,expiresAt:new Date(Date.now()+5*60_000),idempotencyKey:input.idempotencyKey,
     });
