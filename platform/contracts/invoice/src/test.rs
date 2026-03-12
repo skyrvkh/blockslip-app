@@ -210,13 +210,32 @@ fn past_due_and_default_classification_preserve_repayment() {
 fn state_changing_calls_record_expected_authorizers() {
     let fixture = Fixture::new();
     fixture.advance_to_verified();
-    fixture.make_and_accept_canonical_offer();
+    fixture.client.make_offer(&OfferTerms {
+        funder: fixture.funder.clone(),
+        advance_principal: 800,
+        financing_charge: 100,
+        platform_fee: 20,
+        expires_at: 2_000,
+        legal_terms_commitment: BytesN::from_array(&fixture.env, &[7; 32]),
+    });
+    let offer_addresses: std::vec::Vec<Address> = fixture
+        .env
+        .auths()
+        .into_iter()
+        .map(|(address, _)| address)
+        .collect();
+    assert!(offer_addresses.contains(&fixture.funder));
+    assert!(!offer_addresses.contains(&fixture.seller));
 
-    let auths = fixture.env.auths();
-    let addresses: std::vec::Vec<Address> = auths.into_iter().map(|(address, _)| address).collect();
-    assert!(addresses.contains(&fixture.seller));
-    assert!(addresses.contains(&fixture.funder));
-    assert!(!addresses.contains(&fixture.servicer));
+    fixture.client.accept_offer();
+    let acceptance_addresses: std::vec::Vec<Address> = fixture
+        .env
+        .auths()
+        .into_iter()
+        .map(|(address, _)| address)
+        .collect();
+    assert!(acceptance_addresses.contains(&fixture.seller));
+    assert!(!acceptance_addresses.contains(&fixture.servicer));
 }
 
 #[test]
