@@ -38,11 +38,14 @@ x-worker: &worker
 services:
   stellar:
     image: stellar/quickstart:testing
-    command: ["--local", "--enable-soroban-rpc"]
+    # The invoice contracts are compiled for the protocol-26 Soroban host.
+    # Quickstart otherwise defaults to protocol 25, where SAC creation and
+    # protocol-26 WASM are not a valid local-chain test environment.
+    command: ["--local", "--protocol-version", "26", "--enable-soroban-rpc"]
     ports: ["8000:8000"]
     volumes: ["stellar-data:/opt/stellar"]
     healthcheck:
-      test: ["CMD-SHELL", "curl -fsS http://localhost:8000/ >/dev/null || wget -qO- http://localhost:8000/ >/dev/null"]
+      test: ["CMD-SHELL", "curl -fsS -X POST http://localhost:8000/rpc -H 'content-type: application/json' --data '{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"getNetwork\",\"params\":{}}' | grep -q '\"protocolVersion\":26'"]
       interval: 5s
       timeout: 4s
       retries: 60
@@ -199,6 +202,30 @@ services:
     profiles: ["chain-e2e"]
     restart: "no"
     networks: [application, data]
+
+  chain-lifecycle-e2e:
+    build:
+      context: ..
+      dockerfile: infra/Dockerfile
+      target: sandbox
+    command: ["pnpm", "--filter", "@blockslips/stellar", "test:chain"]
+    environment:
+      NODE_ENV: test
+      BLOCKSLIPS_RUN_CHAIN_E2E: "true"
+      BLOCKSLIPS_ALLOW_LOCAL_TEST_SIGNER: "true"
+      BLOCKSLIPS_CHAIN_E2E_STATE_PATH: /var/lib/blockslips-stellar/identities.json
+      STELLAR_RPC_URL: http://stellar:8000/rpc
+      STELLAR_HORIZON_URL: http://stellar:8000
+      STELLAR_NETWORK_PASSPHRASE: "Standalone Network ; February 2017"
+    volumes: ["stellar-bootstrap-state:/var/lib/blockslips-stellar:ro"]
+    depends_on:
+      stellar:
+        condition: service_healthy
+      stellar-bootstrap:
+        condition: service_completed_successfully
+    profiles: ["chain-e2e"]
+    restart: "no"
+    networks: [application]
 
   api:
     <<: *worker
