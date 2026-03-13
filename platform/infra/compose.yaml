@@ -38,7 +38,7 @@ x-worker: &worker
 services:
   stellar:
     image: stellar/quickstart:testing
-    command: ["--local", "--enable-stellar-rpc"]
+    command: ["--local", "--enable-soroban-rpc"]
     ports: ["8000:8000"]
     volumes: ["stellar-data:/opt/stellar"]
     healthcheck:
@@ -171,7 +171,7 @@ services:
     networks: [data]
 
   contracts-build:
-    image: rust:1.86-bookworm
+    image: rust:1.91-bookworm
     working_dir: /workspace/contracts
     command: ["sh", "-c", "rustup target add wasm32v1-none && cargo build --target wasm32v1-none --release"]
     volumes: ["../contracts:/workspace/contracts:ro", "contracts-wasm:/workspace/contracts/target"]
