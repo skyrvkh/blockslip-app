@@ -177,7 +177,10 @@ services:
     image: rust:1.91-bookworm
     working_dir: /workspace/contracts
     command: ["sh", "-c", "rustup target add wasm32v1-none && cargo build --target wasm32v1-none --release"]
-    volumes: ["../contracts:/workspace/contracts:ro", "contracts-wasm:/workspace/contracts/target"]
+    # Retain Rust's dependency cache between local chain runs. The generated
+    # WASM remains in its separate, read-only-to-consumers volume so test
+    # services cannot alter the build artifact after compilation.
+    volumes: ["../contracts:/workspace/contracts:ro", "contracts-wasm:/workspace/contracts/target", "cargo-registry:/usr/local/cargo/registry", "cargo-git:/usr/local/cargo/git"]
     depends_on:
       stellar: { condition: service_healthy }
     profiles: ["chain-e2e"]
@@ -373,6 +376,8 @@ volumes:
   stellar-data:
   contracts-wasm:
   stellar-bootstrap-state:
+  cargo-registry:
+  cargo-git:
 
 networks:
   application:
