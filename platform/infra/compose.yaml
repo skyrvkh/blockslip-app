@@ -163,7 +163,7 @@ services:
     build:
       context: ..
       dockerfile: infra/Dockerfile
-      target: sandbox
+      target: chain-e2e
     command: ["sh", "-c", "pnpm --filter @blockslips/database db:migrate && pnpm --filter @blockslips/database db:seed"]
     environment: *app-environment
     depends_on:
@@ -188,7 +188,7 @@ services:
     build:
       context: ..
       dockerfile: infra/Dockerfile
-      target: sandbox
+      target: chain-e2e
     command: ["pnpm", "--filter", "@blockslips/stellar-bootstrap", "start"]
     environment:
       <<: *app-environment
@@ -207,7 +207,7 @@ services:
     build:
       context: ..
       dockerfile: infra/Dockerfile
-      target: sandbox
+      target: chain-e2e
     command: ["pnpm", "--filter", "@blockslips/stellar", "test:chain"]
     environment:
       NODE_ENV: test
