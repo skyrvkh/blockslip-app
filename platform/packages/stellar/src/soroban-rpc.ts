@@ -101,18 +101,44 @@ function address(value: string): xdr.ScVal { return new Address(value).toScVal()
 function i128(value: string): xdr.ScVal { return nativeToScVal(BigInt(value), { type: "i128" }); }
 function u64(value: string): xdr.ScVal { return nativeToScVal(BigInt(value), { type: "u64" }); }
 function u32(value: number): xdr.ScVal { return nativeToScVal(value, { type: "u32" }); }
-function vector(values: xdr.ScVal[]): xdr.ScVal { return xdr.ScVal.scvVec(values); }
+/**
+ * Soroban `#[contracttype]` Rust structs use a symbol-keyed ScVal map. Do not
+ * replace this with positional vectors: a vector can look plausible in an XDR
+ * inspection but the deployed WASM will reject it before the method runs.
+ */
+function contractStruct(fields: Record<string, xdr.ScVal>): xdr.ScVal {
+  const type = Object.fromEntries(Object.keys(fields).map((key) => [key, ["symbol", null] as const]));
+  return nativeToScVal(fields, { type });
+}
 
 export function toScVal(argument: SorobanArgument): xdr.ScVal {
   if (argument.kind === "bytes32") return bytes32(argument.value);
   if (argument.kind === "i128") return i128(argument.value);
   if (argument.kind === "offer_terms") {
     const value = argument.value;
-    return vector([address(value.funder), i128(value.advancePrincipal), i128(value.financingCharge), i128(value.platformFee), u64(value.expiresAt), bytes32(value.legalTermsCommitment)]);
+    return contractStruct({
+      funder: address(value.funder),
+      advance_principal: i128(value.advancePrincipal),
+      financing_charge: i128(value.financingCharge),
+      platform_fee: i128(value.platformFee),
+      expires_at: u64(value.expiresAt),
+      legal_terms_commitment: bytes32(value.legalTermsCommitment),
+    });
   }
   const value = argument.value;
-  return vector([
-    bytes32(value.invoiceId), address(value.seller), address(value.verifier), address(value.servicer), address(value.platformTreasury), address(value.buyerPayer), address(value.asset),
-    bytes32(value.buyerCommitment), bytes32(value.documentCommitment), bytes32(value.metadataCommitment), i128(value.invoiceAmount), u64(value.dueTimestamp), u32(value.termsVersion),
-  ]);
+  return contractStruct({
+    invoice_id: bytes32(value.invoiceId),
+    seller: address(value.seller),
+    verifier: address(value.verifier),
+    servicer: address(value.servicer),
+    platform_treasury: address(value.platformTreasury),
+    buyer_payer: address(value.buyerPayer),
+    asset: address(value.asset),
+    buyer_commitment: bytes32(value.buyerCommitment),
+    document_commitment: bytes32(value.documentCommitment),
+    metadata_commitment: bytes32(value.metadataCommitment),
+    invoice_amount: i128(value.invoiceAmount),
+    due_timestamp: u64(value.dueTimestamp),
+    terms_version: u32(value.termsVersion),
+  });
 }
