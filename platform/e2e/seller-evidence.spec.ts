@@ -66,14 +66,16 @@ test("seller, verifier, funder, and buyer complete the canonical financing lifec
     page.getByRole("heading", { name: "Review and submit invoice" }),
   ).toBeVisible();
   await expect(
-    page.getByRole("button", { name: "Submit for verification" }),
+    page.getByRole("button", { name: "Record legacy fixture submission" }),
   ).toBeDisabled();
   await page
     .getByRole("checkbox", {
       name: /I accept this fictional Testnet seller attestation/,
     })
     .check();
-  await page.getByRole("button", { name: "Submit for verification" }).click();
+  await page
+    .getByRole("button", { name: "Record legacy fixture submission" })
+    .click();
   await expect(
     page.getByRole("heading", { name: `Invoice ${reference}` }),
   ).toBeVisible({ timeout: 20_000 });

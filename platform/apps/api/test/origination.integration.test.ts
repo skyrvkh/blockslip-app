@@ -40,7 +40,12 @@ describe("authenticated invoice origination", () => {
     const after = await pool.query("SELECT count(*)::int AS count FROM invoice.invoices WHERE organization_id=$1", [sandboxIds.sellerOrganizationId]);
     expect(response.statusCode).toBe(200);
     expect(response.headers["cache-control"]).toBe("private, no-store");
-    expect(response.json()).toMatchObject({ organization: { eligibility: "eligible" }, buyerOptions: [{ id: sandboxIds.buyerId, enabled: true }], assetOptions: [{ assetContract: sandboxIds.usdcAssetContract, decimals: 7 }], idempotency: { required: true } });
+    const context = response.json();
+    expect(context).toMatchObject({ organization: { eligibility: "eligible" }, buyerOptions: [{ id: sandboxIds.buyerId, enabled: true }], idempotency: { required: true } });
+    // Local-chain bootstrap adds fictional BUSDCT alongside the seeded USDC
+    // policy. This API contract requires USDC to remain eligible; it does not
+    // promise that it is the only enabled asset.
+    expect(context.assetOptions).toEqual(expect.arrayContaining([expect.objectContaining({ assetContract: sandboxIds.usdcAssetContract, decimals: 7 })]));
     expect(after.rows[0].count).toBe(before.rows[0].count);
   });
 
