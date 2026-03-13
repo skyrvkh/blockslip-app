@@ -9,7 +9,7 @@ crate-type = ["cdylib", "rlib"]
 doctest = false
 
 [dependencies]
-blockslips-invoice-contract = { path = "../invoice" }
+blockslips-invoice-interface = { path = "../invoice-interface" }
 soroban-sdk = { workspace = true }
 
 [dev-dependencies]

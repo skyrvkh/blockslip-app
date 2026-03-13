@@ -1,6 +1,6 @@
 [workspace]
 resolver = "2"
-members = ["invoice", "invoice-factory"]
+members = ["invoice-interface", "invoice", "invoice-factory"]
 
 [workspace.dependencies]
 soroban-sdk = "26"

@@ -217,6 +217,7 @@ dependencies = [
 name = "blockslips-invoice-contract"
 version = "0.1.0"
 dependencies = [
+ "blockslips-invoice-interface",
  "ed25519-dalek",
  "soroban-sdk",
 ]
@@ -225,7 +226,14 @@ dependencies = [
 name = "blockslips-invoice-factory-contract"
 version = "0.1.0"
 dependencies = [
- "blockslips-invoice-contract",
+ "blockslips-invoice-interface",
+ "soroban-sdk",
+]
+
+[[package]]
+name = "blockslips-invoice-interface"
+version = "0.1.0"
+dependencies = [
  "soroban-sdk",
 ]
 

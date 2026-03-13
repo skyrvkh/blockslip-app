@@ -1,6 +1,6 @@
 #![no_std]
 
-use blockslips_invoice_contract::{InvoiceContractClient, InvoiceTerms};
+use blockslips_invoice_interface::{InvoiceContractClient, InvoiceTerms};
 use soroban_sdk::{contract, contracterror, contractevent, contractimpl, contracttype, Address, BytesN, Env};
 
 #[contracttype]

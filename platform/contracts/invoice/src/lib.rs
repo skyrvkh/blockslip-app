@@ -3,26 +3,7 @@
 use soroban_sdk::{
     contract, contracterror, contractevent, contractimpl, contracttype, token, Address, BytesN, Env,
 };
-
-#[contracttype]
-#[derive(Clone, Debug, Eq, PartialEq)]
-pub struct InvoiceTerms {
-    pub invoice_id: BytesN<32>,
-    pub seller: Address,
-    pub verifier: Address,
-    pub servicer: Address,
-    pub platform_treasury: Address,
-    /// The wallet bound to the fictional buyer organization. It is public on
-    /// chain, unlike the buyer legal identity which remains a commitment.
-    pub buyer_payer: Address,
-    pub asset: Address,
-    pub buyer_commitment: BytesN<32>,
-    pub document_commitment: BytesN<32>,
-    pub metadata_commitment: BytesN<32>,
-    pub invoice_amount: i128,
-    pub due_timestamp: u64,
-    pub terms_version: u32,
-}
+pub use blockslips_invoice_interface::InvoiceTerms;
 
 #[contracttype]
 #[derive(Clone, Debug, Eq, PartialEq)]
