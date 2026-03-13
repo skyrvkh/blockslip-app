@@ -22,6 +22,7 @@ export type FundingErrorCode =
   | "OFFER_EXPIRED"
   | "READINESS_BLOCKED"
   | "DISCLOSURE_REQUIRED"
+  | "CHAIN_EXECUTION_REQUIRED"
   | "IDEMPOTENCY_KEY_REUSE"
   | "IDEMPOTENCY_IN_PROGRESS";
 
@@ -36,6 +37,7 @@ type FundingRow = {
   invoice_number: string;
   invoice_state: string;
   invoice_version: number;
+  execution_mode: "deterministic_legacy" | "soroban";
   seller_organization_id: string;
   seller_label: string;
   invoice_amount: string;
@@ -94,6 +96,7 @@ export class FundingRepository {
         amountBaseUnits: row.invoice_amount,
         assetCode: row.asset_code,
         assetDecimals: row.asset_decimals,
+        executionMode: row.execution_mode,
       },
       offer: {
         id: row.offer_id,
@@ -200,6 +203,8 @@ export class FundingRepository {
         throw new FundingError("VERSION_CONFLICT");
       if (row.invoice_state !== "offer_accepted")
         throw new FundingError("FUNDING_STATE_CONFLICT");
+      if (row.execution_mode === "soroban")
+        throw new FundingError("CHAIN_EXECUTION_REQUIRED");
       if (row.offer_expires_at <= new Date())
         throw new FundingError("OFFER_EXPIRED");
       if (
@@ -352,9 +357,10 @@ export class FundingRepository {
         version: number;
         invoice_state: string;
         invoice_version: number;
+        execution_mode: "deterministic_legacy" | "soroban";
         valid_until_ledger: string;
       }>(
-        "SELECT t.id,t.invoice_id,t.state,t.version,i.state invoice_state,i.version invoice_version,t.valid_until_ledger::text FROM stellar.transaction_intents t JOIN invoice.invoices i ON i.id=t.invoice_id WHERE t.id=$1 AND t.organization_id=$2 FOR UPDATE OF t,i",
+        "SELECT t.id,t.invoice_id,t.state,t.version,i.state invoice_state,i.version invoice_version,i.execution_mode,t.valid_until_ledger::text FROM stellar.transaction_intents t JOIN invoice.invoices i ON i.id=t.invoice_id WHERE t.id=$1 AND t.organization_id=$2 FOR UPDATE OF t,i",
         [input.intentId, input.funderOrganizationId],
       );
       const row = current.rows[0];
@@ -363,6 +369,8 @@ export class FundingRepository {
         throw new FundingError("VERSION_CONFLICT");
       if (row.state !== "prepared" || row.invoice_state !== "offer_accepted")
         throw new FundingError("FUNDING_STATE_CONFLICT");
+      if (row.execution_mode === "soroban")
+        throw new FundingError("CHAIN_EXECUTION_REQUIRED");
       if (!input.walletAuthorizationConfirmed)
         throw new FundingError("DISCLOSURE_REQUIRED");
       const now = new Date();
@@ -558,7 +566,7 @@ export class FundingRepository {
   }
 
   private contextSql() {
-    return `SELECT i.id invoice_id,i.invoice_number,i.state invoice_state,i.version invoice_version,i.organization_id seller_organization_id,seller.display_name seller_label,i.invoice_amount::text,i.asset_code,i.asset_contract,i.asset_decimals,COALESCE(i.document_hash,(SELECT d.commitment FROM evidence.documents d WHERE d.evidence_set_id=i.selected_evidence_set_id AND d.category='invoice_pdf' AND d.status='ready' LIMIT 1)) document_hash,i.metadata_hash,i.due_at,o.id offer_id,o.version offer_version,o.advance_amount::text,o.funder_repayment_amount::text,o.platform_fee_amount::text,o.seller_residual_amount::text,o.expires_at offer_expires_at,o.terms_commitment offer_commitment,fw.id funder_wallet_id,fw.public_address funder_address,sw.id seller_wallet_id,sw.public_address seller_address FROM invoice.invoices i JOIN platform.organizations seller ON seller.id=i.organization_id JOIN finance.financing_offers o ON o.invoice_id=i.id AND o.funder_organization_id=$1 AND o.state='accepted' JOIN platform.wallet_bindings fw ON fw.organization_id=$1 AND fw.network='testnet' AND fw.status='active' JOIN platform.wallet_bindings sw ON sw.organization_id=i.organization_id AND sw.network='testnet' AND sw.status='active' WHERE i.id=$2`;
+    return `SELECT i.id invoice_id,i.invoice_number,i.state invoice_state,i.version invoice_version,i.execution_mode,i.organization_id seller_organization_id,seller.display_name seller_label,i.invoice_amount::text,i.asset_code,i.asset_contract,i.asset_decimals,COALESCE(i.document_hash,(SELECT d.commitment FROM evidence.documents d WHERE d.evidence_set_id=i.selected_evidence_set_id AND d.category='invoice_pdf' AND d.status='ready' LIMIT 1)) document_hash,i.metadata_hash,i.due_at,o.id offer_id,o.version offer_version,o.advance_amount::text,o.funder_repayment_amount::text,o.platform_fee_amount::text,o.seller_residual_amount::text,o.expires_at offer_expires_at,o.terms_commitment offer_commitment,fw.id funder_wallet_id,fw.public_address funder_address,sw.id seller_wallet_id,sw.public_address seller_address FROM invoice.invoices i JOIN platform.organizations seller ON seller.id=i.organization_id JOIN finance.financing_offers o ON o.invoice_id=i.id AND o.funder_organization_id=$1 AND o.state='accepted' LEFT JOIN stellar.invoice_contracts execution_contract ON execution_contract.invoice_id=i.id AND execution_contract.execution_mode='soroban' JOIN platform.wallet_bindings fw ON fw.organization_id=$1 AND fw.network=COALESCE(execution_contract.network,'testnet') AND fw.status='active' JOIN platform.wallet_bindings sw ON sw.organization_id=i.organization_id AND sw.network=COALESCE(execution_contract.network,'testnet') AND sw.status='active' WHERE i.id=$2`;
   }
   private async persistReadiness(
     client: PoolClient,

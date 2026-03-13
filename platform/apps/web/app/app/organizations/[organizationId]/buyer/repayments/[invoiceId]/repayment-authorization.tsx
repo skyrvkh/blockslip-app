@@ -110,6 +110,9 @@ export function RepaymentAuthorization({
     }
   }
 
+  if (context.invoice.executionMode === "soroban")
+    return <aside className="panel action-rail"><ChainWalletAction organizationId={organizationId} action="repay" invoiceId={context.invoice.id} expectedInvoiceVersion={context.invoice.version} offerId={context.offer.id} requestedAmount={context.totals.outstanding} title="Repay with your wallet" {...(context.totals.outstanding === context.invoice.amountBaseUnits ? {} : { disabledReason: "The real-chain sandbox accepts one full repayment only." })} /><p className="muted">The repayment is allocated by the invoice contract and becomes final only after the indexed <code>repayment_allocated_v1</code> event. The deterministic repayment adapter is unavailable for this invoice.</p></aside>;
+
   return (
     <aside className="panel action-rail">
       <ChainWalletAction organizationId={organizationId} action="repay" invoiceId={context.invoice.id} expectedInvoiceVersion={context.invoice.version} offerId={context.offer.id} requestedAmount={context.totals.outstanding} title="Repay with your wallet" {...(context.totals.outstanding===context.invoice.amountBaseUnits?{}:{disabledReason:"The real-chain sandbox accepts one full repayment only; use the legacy fixture to demonstrate partial repayments."})} />

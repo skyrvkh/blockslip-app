@@ -101,6 +101,8 @@ export function FundingAuthorization({
     }
   }
   const reconciled = intent?.state === "reconciled";
+  if (context.invoice.executionMode === "soroban")
+    return <aside className="panel action-rail"><ChainWalletAction organizationId={organizationId} action="fund_and_advance" invoiceId={context.invoice.id} expectedInvoiceVersion={context.invoice.version} offerId={context.offer.id} title="Fund with your wallet" /><p className="muted">This is a real Soroban lifecycle step. The advance becomes final only after the indexed <code>advance_released_v1</code> event; the deterministic funding adapter is unavailable for this invoice.</p></aside>;
   return (
     <aside className="panel action-rail">
       <ChainWalletAction organizationId={organizationId} action="fund_and_advance" invoiceId={context.invoice.id} expectedInvoiceVersion={context.invoice.version} offerId={context.offer.id} title="Fund with your wallet" />

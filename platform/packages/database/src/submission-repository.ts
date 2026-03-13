@@ -73,7 +73,7 @@ export class SubmissionRepository {
       i.due_at::date::text AS due_date,i.invoice_amount::text,i.asset_decimals,i.asset_code,i.asset_contract,i.updated_at,
       i.buyer_id,b.display_label,es.id AS evidence_set_id,es.version AS evidence_version,es.status AS evidence_status,
       o.status AS organization_status,ap.enabled AS asset_enabled,ap.minimum_base_units::text,ap.maximum_base_units::text,
-      ap.policy_version,EXISTS(SELECT 1 FROM platform.wallet_bindings wb WHERE wb.organization_id=i.organization_id AND wb.network='testnet' AND wb.status='active') AS wallet_active,i.execution_mode
+      ap.policy_version,EXISTS(SELECT 1 FROM platform.wallet_bindings wb WHERE wb.organization_id=i.organization_id AND wb.network IN('local','testnet') AND wb.status='active') AS wallet_active,i.execution_mode
       FROM invoice.invoices i
       JOIN platform.organizations o ON o.id=i.organization_id
       JOIN platform.buyers b ON b.organization_id=i.organization_id AND b.id=i.buyer_id
@@ -129,7 +129,7 @@ export class SubmissionRepository {
         i.due_at::date::text AS due_date,i.invoice_amount::text,i.asset_decimals,i.asset_code,i.asset_contract,i.updated_at,
         i.buyer_id,b.display_label,es.id AS evidence_set_id,es.version AS evidence_version,es.status AS evidence_status,
         o.status AS organization_status,ap.enabled AS asset_enabled,ap.minimum_base_units::text,ap.maximum_base_units::text,
-        ap.policy_version,EXISTS(SELECT 1 FROM platform.wallet_bindings wb WHERE wb.organization_id=i.organization_id AND wb.network='testnet' AND wb.status='active') AS wallet_active,i.execution_mode
+        ap.policy_version,EXISTS(SELECT 1 FROM platform.wallet_bindings wb WHERE wb.organization_id=i.organization_id AND wb.network IN('local','testnet') AND wb.status='active') AS wallet_active,i.execution_mode
         FROM invoice.invoices i JOIN platform.organizations o ON o.id=i.organization_id
         JOIN platform.buyers b ON b.organization_id=i.organization_id AND b.id=i.buyer_id
         LEFT JOIN evidence.evidence_sets es ON es.id=i.selected_evidence_set_id

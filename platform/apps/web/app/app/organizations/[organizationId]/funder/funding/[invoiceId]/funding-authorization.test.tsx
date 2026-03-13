@@ -17,6 +17,7 @@ const context: FundingContext = {
     amountBaseUnits: "10000000000",
     assetCode: "USDC",
     assetDecimals: 7,
+    executionMode: "deterministic_legacy",
   },
   offer: {
     id: "offer",
@@ -48,5 +49,11 @@ describe("funding authorization", () => {
     );
     expect(getByRole("button", { name: "Prepare transaction" })).toBeDisabled();
     expect((await axe.run(container)).violations).toEqual([]);
+  });
+  it("removes the deterministic adapter for a Soroban invoice", () => {
+    const soroban = { ...context, invoice: { ...context.invoice, executionMode: "soroban" as const } };
+    const { getByText, queryByRole } = render(<FundingAuthorization organizationId="funder" context={soroban} />);
+    expect(getByText(/real Soroban lifecycle step/i)).toBeInTheDocument();
+    expect(queryByRole("button", { name: "Prepare transaction" })).toBeNull();
   });
 });

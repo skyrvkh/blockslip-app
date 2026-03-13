@@ -21,6 +21,7 @@ const context: RepaymentContext = {
     assetContract: "CAAAAA",
     assetDecimals: 7,
     dueAt: "2030-02-01T00:00:00Z",
+    executionMode: "deterministic_legacy",
   },
   offer: {
     id: "offer",
@@ -65,5 +66,11 @@ describe("repayment authorization", () => {
     expect(getByText("20.0000000 USDC")).toBeInTheDocument();
     expect(getByText("80.0000000 USDC")).toBeInTheDocument();
     expect((await axe.run(container)).violations).toEqual([]);
+  });
+  it("removes the deterministic adapter for a Soroban invoice", () => {
+    const soroban = { ...context, invoice: { ...context.invoice, executionMode: "soroban" as const } };
+    const { getByText, queryByRole } = render(<RepaymentAuthorization organizationId="buyer" context={soroban} />);
+    expect(getByText(/repayment is allocated by the invoice contract/i)).toBeInTheDocument();
+    expect(queryByRole("button", { name: "Prepare repayment" })).toBeNull();
   });
 });

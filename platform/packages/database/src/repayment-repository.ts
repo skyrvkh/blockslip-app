@@ -82,6 +82,7 @@ export type RepaymentErrorCode =
   | "AMOUNT_INVALID"
   | "DISCLOSURE_REQUIRED"
   | "ALLOCATION_INVARIANT_FAILED"
+  | "CHAIN_EXECUTION_REQUIRED"
   | "IDEMPOTENCY_KEY_REUSE"
   | "IDEMPOTENCY_IN_PROGRESS";
 
@@ -96,6 +97,7 @@ type ContextRow = {
   invoice_number: string;
   invoice_state: string;
   invoice_version: number;
+  execution_mode: "deterministic_legacy" | "soroban";
   seller_organization_id: string;
   seller_label: string;
   invoice_amount: string;
@@ -112,6 +114,7 @@ type ContextRow = {
   seller_residual_amount: string;
   instruction_id: string;
   instruction_state: string;
+  instruction_network: "local" | "testnet";
   instruction_version: number;
   destination_contract_address: string;
   payment_reference: string;
@@ -173,6 +176,7 @@ export class RepaymentRepository {
         assetContract: row.asset_contract,
         assetDecimals: row.asset_decimals,
         dueAt: row.due_at.toISOString(),
+        executionMode: row.execution_mode,
       },
       offer: {
         id: row.offer_id,
@@ -187,7 +191,7 @@ export class RepaymentRepository {
         id: row.instruction_id,
         state: row.instruction_state,
         version: row.instruction_version,
-        network: "testnet",
+        network: row.instruction_network,
         destinationContractAddress: row.destination_contract_address,
         paymentReference: row.payment_reference,
         expiresAt: row.instruction_expires_at.toISOString(),
@@ -257,6 +261,8 @@ export class RepaymentRepository {
       if (!row) throw new RepaymentError("REPAYMENT_NOT_FOUND");
       if (row.invoice_version !== input.expectedInvoiceVersion)
         throw new RepaymentError("VERSION_CONFLICT");
+      if (row.execution_mode === "soroban")
+        throw new RepaymentError("CHAIN_EXECUTION_REQUIRED");
       if (
         !["advanced", "partially_repaid", "past_due", "defaulted"].includes(
           row.invoice_state,
@@ -405,8 +411,9 @@ export class RepaymentRepository {
         version: number;
         invoice_state: string;
         invoice_version: number;
+        execution_mode: "deterministic_legacy" | "soroban";
       }>(
-        "SELECT r.id,r.invoice_id,r.state,r.version,i.state invoice_state,i.version invoice_version FROM servicing.repayments r JOIN invoice.invoices i ON i.id=r.invoice_id WHERE r.id=$1 AND r.organization_id=$2 FOR UPDATE OF r,i",
+        "SELECT r.id,r.invoice_id,r.state,r.version,i.state invoice_state,i.version invoice_version,i.execution_mode FROM servicing.repayments r JOIN invoice.invoices i ON i.id=r.invoice_id WHERE r.id=$1 AND r.organization_id=$2 FOR UPDATE OF r,i",
         [input.repaymentId, input.payerOrganizationId],
       );
       const row = current.rows[0];
@@ -420,6 +427,8 @@ export class RepaymentRepository {
         )
       )
         throw new RepaymentError("REPAYMENT_STATE_CONFLICT");
+      if (row.execution_mode === "soroban")
+        throw new RepaymentError("CHAIN_EXECUTION_REQUIRED");
       if (!input.walletAuthorizationConfirmed)
         throw new RepaymentError("DISCLOSURE_REQUIRED");
       const now = new Date();
@@ -708,7 +717,7 @@ export class RepaymentRepository {
   }
 
   private contextSql() {
-    return `SELECT i.id invoice_id,i.invoice_number,i.state invoice_state,i.version invoice_version,i.organization_id seller_organization_id,seller.display_name seller_label,i.invoice_amount::text,i.asset_code,i.asset_contract,i.asset_decimals,i.due_at,o.id offer_id,o.funder_organization_id,funder.display_name funder_label,o.advance_amount::text,o.funder_repayment_amount::text,o.platform_fee_amount::text,o.seller_residual_amount::text,pi.id instruction_id,pi.state instruction_state,pi.version instruction_version,pi.destination_contract_address,pi.payment_reference,pi.expires_at instruction_expires_at,pw.id payer_wallet_id,pw.public_address payer_address,rt.total_repaid::text,rt.principal_paid::text,rt.financing_charge_paid::text,rt.platform_fee_paid::text,rt.seller_residual_paid::text,rt.version totals_version FROM invoice.invoices i JOIN platform.organizations seller ON seller.id=i.organization_id JOIN platform.buyers b ON b.id=i.buyer_id AND b.organization_id=i.organization_id AND b.debtor_organization_id=$1 JOIN finance.financing_offers o ON o.invoice_id=i.id AND o.state='accepted' JOIN platform.organizations funder ON funder.id=o.funder_organization_id JOIN servicing.payment_instructions pi ON pi.invoice_id=i.id AND pi.payer_organization_id=$1 AND pi.state IN('issued','used') JOIN platform.wallet_bindings pw ON pw.organization_id=$1 AND pw.network='testnet' AND pw.status='active' JOIN servicing.repayment_totals rt ON rt.invoice_id=i.id WHERE i.id=$2`;
+    return `SELECT i.id invoice_id,i.invoice_number,i.state invoice_state,i.version invoice_version,i.execution_mode,i.organization_id seller_organization_id,seller.display_name seller_label,i.invoice_amount::text,i.asset_code,i.asset_contract,i.asset_decimals,i.due_at,o.id offer_id,o.funder_organization_id,funder.display_name funder_label,o.advance_amount::text,o.funder_repayment_amount::text,o.platform_fee_amount::text,o.seller_residual_amount::text,pi.id instruction_id,pi.state instruction_state,pi.network instruction_network,pi.version instruction_version,pi.destination_contract_address,pi.payment_reference,pi.expires_at instruction_expires_at,pw.id payer_wallet_id,pw.public_address payer_address,rt.total_repaid::text,rt.principal_paid::text,rt.financing_charge_paid::text,rt.platform_fee_paid::text,rt.seller_residual_paid::text,rt.version totals_version FROM invoice.invoices i JOIN platform.organizations seller ON seller.id=i.organization_id JOIN platform.buyers b ON b.id=i.buyer_id AND b.organization_id=i.organization_id AND b.debtor_organization_id=$1 JOIN finance.financing_offers o ON o.invoice_id=i.id AND o.state='accepted' JOIN platform.organizations funder ON funder.id=o.funder_organization_id JOIN servicing.payment_instructions pi ON pi.invoice_id=i.id AND pi.payer_organization_id=$1 AND pi.state IN('issued','used') JOIN platform.wallet_bindings pw ON pw.organization_id=$1 AND pw.network=pi.network AND pw.status='active' JOIN servicing.repayment_totals rt ON rt.invoice_id=i.id WHERE i.id=$2`;
   }
   private async insertJournals(
     client: PoolClient,
