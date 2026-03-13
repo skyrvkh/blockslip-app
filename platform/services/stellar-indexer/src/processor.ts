@@ -23,7 +23,19 @@ export async function processStellarIndexer(pool:Pool,settings:Settings):Promise
   catch(error){await pool.query("INSERT INTO stellar.indexer_failures(id,network,event_cursor,failure_code,detail) VALUES($1,$2,$3,$4,$5)",[randomUUID(),settings.network,response.cursor,"EVENT_PROJECTION_FAILED",{message:error instanceof Error?error.message:"unknown"}]);throw error;}
 }
 
-async function contractAddresses(pool:Pool,settings:Settings){const rows=await pool.query<{contract_address:string}>("SELECT contract_address FROM stellar.invoice_contracts WHERE network=$1 AND execution_mode='soroban' AND contract_address IS NOT NULL",[settings.network]);return [...new Set([...rows.rows.map((row)=>row.contract_address),...(settings.factoryAddress?[settings.factoryAddress]:[])])];}
+async function contractAddresses(pool:Pool,settings:Settings){
+  const [invoices,deployment]=await Promise.all([
+    pool.query<{contract_address:string}>("SELECT contract_address FROM stellar.invoice_contracts WHERE network=$1 AND execution_mode='soroban' AND contract_address IS NOT NULL",[settings.network]),
+    pool.query<{factory_contract_address:string}>("SELECT factory_contract_address FROM stellar.network_deployments WHERE network=$1",[settings.network]),
+  ]);
+  // The factory must be watched before the first invoice has a known child
+  // address; an environment override alone leaves InvoiceDeployedV1 unseen.
+  return [...new Set([
+    ...invoices.rows.map((row)=>row.contract_address),
+    ...deployment.rows.map((row)=>row.factory_contract_address),
+    ...(settings.factoryAddress?[settings.factoryAddress]:[]),
+  ])];
+}
 function decodeEvent(event:rpc.Api.EventResponse,index:number,cursor:string):IndexedEvent{const topic=event.topic.map((value)=>scValToNative(value));const eventType=normalizeEventName(topic[0]);if(!knownEvents.has(eventType))throw new Error(`Unsupported contract event schema: ${String(topic[0])}`);return{contractAddress:event.contractId?.toString()??"",ledger:event.ledger,transactionHash:event.txHash,eventIndex:index,cursor,eventType,payload:safeJson({topics:topic,data:scValToNative(event.value)})};}
 function normalizeEventName(value:unknown){return String(value).replaceAll("_","").toLowerCase();}
 function safeJson(value:unknown):unknown{if(typeof value==="bigint")return value.toString();if(Array.isArray(value))return value.map(safeJson);if(value&&typeof value==="object")return Object.fromEntries(Object.entries(value as Record<string,unknown>).map(([key,item])=>[key,safeJson(item)]));return value;}
@@ -57,4 +69,4 @@ async function financeData(client:PoolClient,invoiceId:string){const result=awai
 async function entries(client:PoolClient,transactionHash:string,assetContract:string,values:readonly (readonly [string,string,string,string])[]){const totals=values.reduce((sum,[,,debit,credit])=>({debit:sum.debit+BigInt(debit),credit:sum.credit+BigInt(credit)}),{debit:0n,credit:0n});if(totals.debit!==totals.credit)throw new Error(`Unbalanced journal for ${transactionHash}`);for(const [organizationId,accountCode,debit,credit]of values)await client.query("INSERT INTO accounting.journal_entries(id,organization_id,transaction_hash,account_code,asset_contract,debit,credit,effective_at) VALUES($1,$2,$3,$4,$5,$6,$7,clock_timestamp())",[randomUUID(),organizationId,transactionHash,accountCode,assetContract,debit,credit]);}
 function expectedEventFor(action:string):string{const event:Record<string,string>={create_and_submit:"invoicedeployedv1",verify:"statechangedv1",reject:"statechangedv1",make_offer:"offermadev1",accept_offer:"offeracceptedv1",fund_and_advance:"advancereleasedv1",repay:"repaymentallocatedv1"};const expected=event[action];if(!expected)throw new Error(`No canonical event for ${action}`);return expected;}
 function extractContractAddress(value:unknown):string|null{if(typeof value==="string"&&/^C[A-Z0-9]{55}$/.test(value))return value;if(Array.isArray(value)){for(const item of value){const found=extractContractAddress(item);if(found)return found;}}if(value&&typeof value==="object"){for(const item of Object.values(value as Record<string,unknown>)){const found=extractContractAddress(item);if(found)return found;}}return null;}
-export { expectedEventFor, normalizeEventName, safeJson };
+export { contractAddresses, expectedEventFor, normalizeEventName, safeJson };
